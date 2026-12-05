@@ -1,0 +1,1580 @@
+/**
+ * In-app guides for the admin panel, in one place.
+ *
+ * The Panduan button in the top bar shows the guide for the page that is
+ * open; /admin/panduan lists the setup order and every guide. A guide
+ * matches its path and everything below it (/admin/pppoe/users also covers
+ * a customer's detail page); the longest matching path wins.
+ */
+
+export interface GuideLink {
+  label: string;
+  href: string;
+}
+
+export interface PageGuide {
+  path: string;
+  title: string;
+  /** Sidebar group the page sits in, used to group the guide hub. */
+  section: string;
+  /** What the page is for, in a sentence or two. */
+  summary: string;
+  /** How to use it, in order. */
+  steps: string[];
+  /** Things that commonly go wrong or are easy to miss. */
+  notes?: string[];
+  related?: GuideLink[];
+}
+
+export interface SetupStep {
+  title: string;
+  detail: string;
+  links: GuideLink[];
+}
+
+/** First-time setup, in the order the parts depend on each other. */
+export const SETUP_STEPS: SetupStep[] = [
+  {
+    title: 'Login pertama dan ganti password',
+    detail:
+      'Buka alamat panel di browser, misalnya http://IP-SERVER/admin/login. Akun bawaan instalasi baru adalah username superadmin dengan password admin123. Segera ganti password itu: buka Admin & Role, edit akun superadmin, isi password baru lalu simpan. Selama masih memakai password bawaan, siapa pun yang tahu alamat panel bisa masuk.',
+    links: [{ label: 'Admin & Role', href: '/admin/management' }],
+  },
+  {
+    title: 'Pastikan instalasi sehat',
+    detail:
+      'Buka Sistem & Pembaruan untuk melihat versi yang terpasang, dan Cron Jobs untuk memastikan jadwal otomatis berjalan. Pop-up Update tersedia muncul untuk Super Admin bila ada versi baru di GitHub. Cadangkan database sebelum memperbarui.',
+    links: [
+      { label: 'Sistem & Pembaruan', href: '/admin/system' },
+      { label: 'Cron Jobs', href: '/admin/settings/cron' },
+    ],
+  },
+  {
+    title: 'Isi profil perusahaan',
+    detail:
+      'Nama, logo, telepon, Base URL (alamat panel yang dipakai di link bayar dan pesan), zona waktu, dan berapa hari sebelum jatuh tempo tagihan dibuat. Base URL yang salah membuat link pembayaran di WhatsApp tidak bisa dibuka pelanggan.',
+    links: [{ label: 'Profil Perusahaan', href: '/admin/settings/company' }],
+  },
+  {
+    title: 'Sambungkan router MikroTik (NAS)',
+    detail:
+      'Bila router tidak punya IP publik atau berada di jaringan lain, buat VPN dulu. Lalu tambahkan router, klik Test & Simpan, buat RADIUS Script dan tempel di terminal MikroTik. Tanpa langkah ini pelanggan tidak bisa login PPPoE atau hotspot.',
+    links: [
+      { label: 'VPN Server', href: '/admin/network/vpn-server' },
+      { label: 'VPN Client', href: '/admin/network/vpn-client' },
+      { label: 'Router / NAS', href: '/admin/network/routers' },
+    ],
+  },
+  {
+    title: 'Pastikan FreeRADIUS menjawab',
+    detail:
+      'Status harus Berjalan. Setelah ada pelanggan, uji login satu username di RadTest. Bila router ditolak, lihat Log Langsung: pesan "unknown client" berarti IP router belum cocok dengan yang terdaftar.',
+    links: [
+      { label: 'Status FreeRADIUS', href: '/admin/freeradius/status' },
+      { label: 'RadTest', href: '/admin/freeradius/radtest' },
+    ],
+  },
+  {
+    title: 'Buat area dan paket internet',
+    detail:
+      'Area mengelompokkan pelanggan (dipakai juga untuk kolektor). Paket PPPoE berisi harga, kecepatan, dan masa berlaku; setiap paket menjadi group di RADIUS.',
+    links: [
+      { label: 'Area', href: '/admin/pppoe/areas' },
+      { label: 'Paket PPPoE', href: '/admin/pppoe/profiles' },
+    ],
+  },
+  {
+    title: 'Masukkan pelanggan',
+    detail:
+      'Tambah satu per satu atau import. Pilih Postpaid bila tagihan jatuh tempo pada tanggal tetap tiap bulan, Prepaid bila masa aktif mengikuti tanggal bayar.',
+    links: [{ label: 'Pelanggan PPPoE', href: '/admin/pppoe/users' }],
+  },
+  {
+    title: 'Atur isolir',
+    detail:
+      'Aktifkan auto isolir, tentukan masa tenggang, IP pool isolir, dan IP server. Lalu salin script di halaman Setup MikroTik ke router, agar pelanggan yang menunggak diarahkan ke halaman bayar.',
+    links: [
+      { label: 'Pengaturan Isolasi', href: '/admin/settings/isolation' },
+      { label: 'Setup MikroTik', href: '/admin/settings/isolation/mikrotik' },
+    ],
+  },
+  {
+    title: 'Siapkan cara bayar',
+    detail:
+      'Aktifkan payment gateway (Midtrans, Xendit, Duitku, Tripay) atau QRIS Mandiri dari rekening sendiri, dan isi rekening bank untuk transfer manual.',
+    links: [
+      { label: 'Payment Gateway', href: '/admin/payment-gateway' },
+      { label: 'Rekening Bank', href: '/admin/payment/bank-accounts' },
+    ],
+  },
+  {
+    title: 'Hubungkan WhatsApp dan jadwal pengingat',
+    detail:
+      'Tambah provider WhatsApp, periksa isi template, lalu atur hari dan jam pengingat tagihan. Email bisa diaktifkan sebagai saluran tambahan.',
+    links: [
+      { label: 'WhatsApp', href: '/admin/settings/whatsapp' },
+      { label: 'Email', href: '/admin/settings/email' },
+    ],
+  },
+  {
+    title: 'Hotspot dan agen (bila dipakai)',
+    detail: 'Buat profil hotspot dan template cetak, lalu generate voucher. Agen bisa menjual voucher dari saldonya sendiri.',
+    links: [
+      { label: 'Profil Hotspot', href: '/admin/hotspot/profile' },
+      { label: 'Voucher', href: '/admin/hotspot/voucher' },
+      { label: 'Agen', href: '/admin/hotspot/agent' },
+    ],
+  },
+  {
+    title: 'Tambahkan tim',
+    detail:
+      'Staf kantor di Admin & Role, teknisi di Kelola Teknisi, kolektor di Kelola Kolektor. Setiap halaman itu menampilkan alamat login portalnya untuk dibagikan.',
+    links: [
+      { label: 'Admin & Role', href: '/admin/management' },
+      { label: 'Kelola Teknisi', href: '/admin/technicians' },
+      { label: 'Kelola Kolektor', href: '/admin/collectors' },
+    ],
+  },
+  {
+    title: 'Amankan data',
+    detail:
+      'Aktifkan backup otomatis ke Telegram, buat satu backup database dan backup config FreeRADIUS, lalu aktifkan 2FA untuk akun admin.',
+    links: [
+      { label: 'Telegram Backup', href: '/admin/settings/telegram' },
+      { label: 'Database', href: '/admin/settings/database' },
+      { label: 'Backup FreeRADIUS', href: '/admin/freeradius/backup' },
+      { label: 'Keamanan (2FA)', href: '/admin/settings/security' },
+    ],
+  },
+  {
+    title: 'Periksa jadwal otomatis',
+    detail:
+      'Tagihan bulanan, pengingat, isolir, dan backup berjalan dari Cron Jobs. Pastikan job yang dipakai dalam keadaan aktif dan riwayatnya tidak berisi error.',
+    links: [{ label: 'Cron Jobs', href: '/admin/settings/cron' }],
+  },
+];
+
+const S = {
+  dashboard: 'Dashboard',
+  customers: 'Pelanggan & Agen',
+  billing: 'Tagihan & Transaksi',
+  network: 'Jaringan',
+  infra: 'Infrastruktur',
+  management: 'Manajemen',
+  notify: 'Notifikasi',
+};
+
+export const GUIDES: PageGuide[] = [
+  // Dashboard
+  {
+    path: '/admin',
+    title: 'Dashboard',
+    section: S.dashboard,
+    summary: 'Ringkasan bulan berjalan: jumlah pelanggan per status, sesi online, pendapatan invoice dan voucher, tagihan yang mendekati jatuh tempo, dan penjualan agen.',
+    steps: [
+      'Pakai tombol bulan di kanan atas untuk melihat angka bulan lain.',
+      'Klik kartu angka untuk membuka daftar di baliknya, misalnya Pelanggan Diisolir atau Belum Bayar.',
+      'Daftar Tagihan Jatuh Tempo adalah tagihan yang perlu ditagih minggu ini.',
+      'Grafik tren pendapatan punya pilihan 7, 30, dan 90 hari, atau 6 bulan terakhir. Pilih periode di atas grafik.',
+      'Tekan Ctrl K (atau klik ikon cari di bilah atas) untuk mencari pelanggan, tagihan, tiket, atau menu dari halaman mana pun.',
+    ],
+    notes: [
+      'Angka pendapatan hanya menghitung tagihan dan voucher yang sudah lunas pada bulan yang dipilih.',
+      'Sapaan di atas dashboard memakai nama lengkap akun yang sedang login, perannya, dan waktu setempat. Bila nama lengkap kosong, yang tampil username.',
+      'Klik tombol tema di bilah atas untuk memilih Terang, Gelap, atau Sistem (mengikuti pengaturan perangkat).',
+    ],
+  },
+
+  // Pelanggan & Agen
+  {
+    path: '/admin/pppoe/users',
+    title: 'Pelanggan PPPoE',
+    section: S.customers,
+    summary: 'Daftar pelanggan internet rumah. Setiap pelanggan adalah akun PPPoE di RADIUS dengan paket, area, tanggal tagihan, dan status (aktif, isolir, stop).',
+    steps: [
+      'Kartu di bagian atas menampilkan Pelanggan Aktif beserta total pelanggan, lalu pendaftaran dan perpanjangan bulan ini, isolir, dan diblokir. Angka status dihitung dari seluruh pelanggan, tidak terpengaruh pencarian, filter, atau halaman yang sedang dibuka.',
+      'Klik Tambah Pengguna, isi username dan password PPPoE yang sama dengan yang dipasang di ONT/router pelanggan.',
+      'Pilih paket dan area. Isi nomor WhatsApp agar tagihan dan pengingat terkirim.',
+      'Pilih tipe langganan: Postpaid (jatuh tempo tanggal tetap tiap bulan) atau Prepaid (masa aktif bertambah sejak tanggal bayar).',
+      'Di Tagihan Pertama, pilih Bayar di awal bila ingin tagihan dibuat saat pelanggan didaftarkan, atau Bayar setelah pemakaian bila tagihan baru dibuat sistem nanti. Pada Bayar di awal, nyalakan Hitung prorata bila pelanggan baru hanya perlu membayar sampai tanggal tagihan. Jumlah, masa aktif, dan tanggal tagihan berikutnya tampil sebelum disimpan.',
+      'Isi Biaya pemasangan bila ada. Kolom ini opsional: boleh dikosongkan, diisi 0, atau diisi nominal berapa pun. Untuk pascabayar kolom ini selalu tampil; untuk prabayar kolom tampil bersama pilihan Bayar di awal.',
+      'Pascabayar: tagihan awal hanya berisi biaya pemasangan. Bila biayanya 0 atau kosong, tidak ada tagihan awal. Tagihan layanan pertama dibuat otomatis oleh sistem bulan depan pada tanggal tagihan pelanggan, dan masa aktif tidak berubah. Prabayar: tagihan pertama tetap berisi paket ditambah biaya pemasangan.',
+      'Tagihan awal pelanggan baru hanya terlihat di admin. Pelanggan tidak dikirimi tagihan atau pengingat jatuh tempo untuk tagihan itu, jadi lunasi lewat Tagihan, Tandai lunas di daftar pelanggan, kolektor, atau bukti bayar manual.',
+      'Pelanggan baru dihubungi setelah layanan aktif: info akun (username, password, paket) dikirim lewat WhatsApp dan email saat tagihan awal dilunasi. Bila tidak ada tagihan awal, info akun langsung dikirim saat pelanggan dibuat.',
+      'Pilih Instalatur (pemasang) bila ada. Hanya instalatur aktif yang bisa dipilih; pelanggan yang didaftarkan teknisi lewat PSB otomatis diberi instalatur dari teknisinya.',
+      'Isi lokasi GPS bila ingin pelanggan tampil di peta jaringan.',
+      'Saring daftar per status (termasuk Stop) dan per Instalatur: Semua, satu instalatur, atau Belum ditentukan. Tabel punya kolom Instalatur.',
+      'Dari menu aksi di daftar: ubah data dan paket, atau perpanjang langganan secara manual.',
+      'Klik nama pelanggan untuk membuka detailnya: tagihan, add-on, janji bayar, dan foto.',
+    ],
+    notes: [
+      'Mengubah username atau password di sini langsung berlaku di RADIUS; pelanggan perlu reconnect.',
+      'Tanggal Isolir boleh dikosongkan, sistem menghitungnya dari tanggal tagihan dan masa tenggang.',
+      'Tanggal isolir pascabayar dihitung otomatis, dan jatuh tempo tagihan tetap sama setiap bulan. Sama dengan tanggal tagihan: isolir selalu kembali ke tanggal tagihan, walau pelanggan bayar terlambat. Otomatis mengikuti tanggal bayar: bayar tanggal 10 berarti isolir berikutnya tanggal 10 bulan depan, baik pelanggan sedang terisolir maupun tidak. Pelanggan tidak diisolir sebelum tagihannya lewat jatuh tempo.',
+      'Atur pilihan untuk semua pelanggan di Pengaturan Isolir, lalu klik Terapkan ke semua pelanggan pascabayar. Pelanggan baru mengikuti pengaturan itu. Untuk sebagian pelanggan, pakai Edit Massal.',
+      'Pada pilihan Otomatis mengikuti tanggal bayar, pelanggan yang punya dua tagihan lewat jatuh tempo tetap diisolir walau Tanggal Isolirnya belum lewat.',
+    ],
+    related: [
+      { label: 'Instalatur', href: '/admin/pppoe/installers' },
+      { label: 'Pelanggan Berhenti', href: '/admin/pppoe/stopped' },
+      { label: 'Paket PPPoE', href: '/admin/pppoe/profiles' },
+      { label: 'Sesi PPPoE', href: '/admin/sessions/pppoe' },
+      { label: 'Tagihan', href: '/admin/invoices' },
+    ],
+  },
+  {
+    path: '/admin/pppoe/profiles',
+    title: 'Paket PPPoE',
+    section: S.customers,
+    summary: 'Paket internet yang dijual: harga, kecepatan, masa berlaku, dan group RADIUS yang memberi batas kecepatan ke router.',
+    steps: [
+      'Klik Tambah Paket PPPoE. Isi nama, harga jual, kecepatan upload/download, dan masa berlaku.',
+      'Harga modal, fee, dan PPN bersifat opsional, dipakai untuk menghitung harga akhir dan laporan.',
+      'Simpan. Kolom RADIUS harus Tersinkron; bila Tertunda, klik Sync.',
+      'Klik Sync ke MikroTik bila router memakai profile PPP lokal juga.',
+    ],
+    notes: ['Paket yang masih dipakai pelanggan tidak bisa dihapus. Pindahkan pelanggannya dulu.'],
+    related: [{ label: 'Pelanggan PPPoE', href: '/admin/pppoe/users' }, { label: 'IP Pool', href: '/admin/ippool' }],
+  },
+  {
+    path: '/admin/pppoe/areas',
+    title: 'Area',
+    section: S.customers,
+    summary: 'Wilayah layanan (RT, perumahan, desa) untuk mengelompokkan pelanggan, menyaring laporan, dan membagi tugas kolektor.',
+    steps: ['Klik Tambah Area dan beri nama yang dikenali tim lapangan.', 'Pilih area saat menambah pelanggan.', 'Tugaskan area ke kolektor di Kelola Kolektor.'],
+    notes: ['Area hanya bisa dihapus bila tidak ada pelanggan di dalamnya.'],
+    related: [{ label: 'Kelola Kolektor', href: '/admin/collectors' }],
+  },
+  {
+    path: '/admin/pppoe/installers',
+    title: 'Instalatur',
+    section: S.customers,
+    summary: 'Daftar pemasang (instalatur) untuk mengelompokkan pelanggan, tagihan, dan pendapatan per pemasang.',
+    steps: [
+      'Klik Tambah instalatur, isi nama, dan simpan. Bisa dihubungkan ke akun teknisi.',
+      'Pilih instalatur di form tambah dan ubah pelanggan. Pelanggan PSB yang didaftarkan teknisi otomatis mendapat instalatur dari teknisinya.',
+      'Klik Isi dari data PSB untuk mengisi pelanggan PSB lama sekaligus.',
+      'Klik jumlah pelanggan pada sebuah instalatur untuk membuka Data Pelanggan dengan filter itu. Tautan Pelanggan tanpa instalatur menampilkan yang belum ditentukan.',
+      'Pakai filter Instalatur di Data Pelanggan, Tagihan, Riwayat Transaksi, dan Export Data. Tagihan dan Riwayat Transaksi juga bisa dikelompokkan per instalatur, dengan ringkasan jumlah dan total di atas daftar.',
+      'Export Data punya jenis laporan Pendapatan per Instalatur.',
+    ],
+    notes: [
+      'Instalatur tidak bisa dihapus, hanya dinonaktifkan, agar riwayat pelanggan yang sudah terhubung tetap utuh. Instalatur nonaktif tetap tersimpan pada pelanggan lamanya tetapi tidak muncul sebagai pilihan baru.',
+      'Di Riwayat Transaksi, transaksi tanpa pelanggan (pengeluaran, voucher, deposit agen) masuk kelompok Bukan transaksi pelanggan.',
+      'Aplikasi Android admin punya menu Instalatur (tambah, ubah, aktif atau nonaktif, Isi dari data PSB), isian Instalatur di form pelanggan, filter instalatur di daftar pelanggan, dan baris Instalatur di detail. Filter dan pengelompokan di Tagihan dan Riwayat Transaksi hanya ada di panel web.',
+    ],
+    related: [
+      { label: 'Pelanggan PPPoE', href: '/admin/pppoe/users' },
+      { label: 'Tagihan', href: '/admin/invoices' },
+      { label: 'Riwayat Transaksi', href: '/admin/keuangan' },
+      { label: 'Laporan & Export', href: '/admin/laporan' },
+    ],
+  },
+  {
+    path: '/admin/pppoe/addons',
+    title: 'Layanan Tambahan',
+    section: S.customers,
+    summary: 'Biaya di luar paket, misalnya sewa STB, IPTV, atau IP publik, yang ikut masuk ke tagihan pelanggan.',
+    steps: [
+      'Klik Tambah Addon, isi nama dan harga.',
+      'Pilih Bulanan bila ditagih setiap bulan, Sekali bayar bila hanya sekali.',
+      'Pasang addon ke pelanggan dari tab Add-ons di detail pelanggan.',
+    ],
+  },
+  {
+    path: '/admin/pppoe/approvals',
+    title: 'Persetujuan Pendaftaran Teknisi',
+    section: S.customers,
+    summary: 'Pelanggan yang didaftarkan teknisi dari lapangan menunggu dicek di sini sebelum akunnya aktif.',
+    steps: ['Periksa data, foto KTP, dan lokasi GPS.', 'Klik Setujui untuk mengaktifkan akun, atau Tolak dengan alasan yang jelas agar teknisi bisa memperbaiki.'],
+    related: [{ label: 'Kelola Teknisi', href: '/admin/technicians' }],
+  },
+  {
+    path: '/admin/pppoe/registrations',
+    title: 'Pendaftaran Online',
+    section: S.customers,
+    summary: 'Calon pelanggan yang mendaftar sendiri dari halaman daftar. Alurnya: Tertunda, Disetujui, lalu Terinstal.',
+    steps: [
+      'Hubungi calon pelanggan dan cek lokasinya di peta.',
+      'Klik Terima Pendaftaran: tentukan biaya instalasi (boleh 0 atau kosong), sistem membuat akun PPPoE. Pelanggan pascabayar hanya ditagih biaya instalasi; tanpa biaya itu tidak ada tagihan awal dan tagihan layanan pertama dibuat otomatis bulan depan. Tagihan awal dan link bayar tidak dikirim ke pelanggan; info akun dikirim setelah tagihan itu lunas, atau langsung bila tidak ada tagihan. Setelah disetujui, username dan password tampil di layar untuk Anda simpan.',
+      'Nyalakan atau matikan Hitung prorata untuk tagihan pertama. Menyala: pelanggan hanya ditagih sampai tanggal tagihan, sebanding dengan jumlah hari yang tersisa, dan masa aktifnya berakhir di tanggal itu. Mati: ditagih satu paket penuh. Untuk pascabayar, pilihan ini menentukan masa aktif; yang ditagih di awal hanya biaya instalasi. Rincian jumlah tampil sebelum disetujui.',
+      'Pascabayar menyala secara bawaan. Prabayar mati secara bawaan, dan prorata prabayar hanya untuk paket berdurasi 1 bulan: pilih Tanggal perpanjangan tetap, dan pelanggan memperpanjang di tanggal itu setiap bulan.',
+      'Bila sisa hari sebelum tanggal tagihan kurang dari 7, tagihan pertama sekaligus mencakup satu bulan berikutnya, supaya pelanggan tidak menerima tagihan kecil lalu tagihan penuh beberapa hari kemudian.',
+      'Setelah teknisi memasang, klik Tandai Sudah Terpasang. Invoice instalasi dibuat dan dikirim.',
+    ],
+  },
+  {
+    path: '/admin/suspend-requests',
+    title: 'Permintaan Suspend',
+    section: S.customers,
+    summary: 'Pelanggan bisa minta cuti langganan sementara (misalnya mudik). Permintaan masuk ke sini untuk disetujui.',
+    steps: [
+      'Cek periode dan alasan yang diajukan.',
+      'Setujui: pada tanggal mulai pelanggan diisolir (tidak bisa internetan), dan pada tanggal selesai permintaan ditandai selesai dan pelanggan dipulihkan ke aktif secara otomatis.',
+      'Tolak dengan catatan bila tidak bisa dipenuhi. Pelanggan mendapat pemberitahuan atas keputusan ini.',
+    ],
+    notes: [
+      'Pelanggan yang sedang cuti tidak ikut dihentikan oleh Auto Stop. Penerapan dan pemulihan cuti dijalankan oleh job Suspend Check tiap jam.',
+      'Bila cuti berakhir sementara pelanggan masih punya tagihan lewat jatuh tempo, pelanggan tidak dipulihkan dan tetap diisolir sampai tagihannya dibayar.',
+    ],
+    related: [{ label: 'Pelanggan Berhenti', href: '/admin/pppoe/stopped' }],
+  },
+  {
+    path: '/admin/pppoe/stopped',
+    title: 'Pelanggan Berhenti',
+    section: S.customers,
+    summary: 'Pelanggan berstatus stop: berhenti berlangganan, atau dihentikan otomatis oleh Auto Stop karena menunggak lebih dari 30 hari.',
+    steps: [
+      'Cari berdasarkan nama, username, ID, telepon, paket, atau area. Kolom Berhenti menunjukkan sudah berapa lama pelanggan berhenti.',
+      'Bila muncul peringatan Auto Stop, daftar di dalamnya adalah pelanggan yang kemungkinan salah dihentikan, lengkap dengan alasannya. Periksa lalu aktifkan kembali.',
+      'Klik Aktifkan pada satu pelanggan, atau centang beberapa (atau Pilih semua di halaman ini) lalu aktifkan sekaligus. Akses RADIUS, MikroTik, dan sesi dipulihkan.',
+      'Hapus permanen hanya untuk pelanggan yang memang sudah tidak akan kembali, dan meminta password admin.',
+    ],
+    notes: [
+      'Auto Stop hanya menghentikan pelanggan yang auto-isolirnya aktif, tidak berubah 30 hari, tidak sedang cuti, dan menunggak lebih dari 30 hari (prabayar lewat masa aktif, postpaid tagihan lewat jatuh tempo). Setiap penghentian otomatis tercatat di Log Aktivitas.',
+      'Job Auto Stop bawaannya nonaktif. Aktifkan di Cron Jobs bila ingin dipakai.',
+      'Alat Cek Salah Auto-Stop menampilkan pelanggan yang dihentikan padahal tidak memenuhi syarat itu, supaya bisa dipulihkan.',
+    ],
+    related: [
+      { label: 'Cron Jobs', href: '/admin/settings/cron' },
+      { label: 'Permintaan Suspend', href: '/admin/suspend-requests' },
+      { label: 'Log Aktivitas', href: '/admin/logs/activity' },
+    ],
+  },
+  {
+    path: '/admin/hotspot/voucher',
+    title: 'Voucher Hotspot',
+    section: S.customers,
+    summary: 'Membuat, mencetak, mengirim, dan memantau voucher hotspot per batch.',
+    steps: [
+      'Pilih profil hotspot dan jumlah voucher, atur format kode, lalu Generate.',
+      'Saring per batch, lalu cetak dengan template (PDF atau kartu) atau export Excel.',
+      'Kirim voucher ke pembeli lewat WhatsApp dari menu aksi.',
+      'Agen bisa membuat dan mencetak voucher sendiri dari aplikasi agen, memakai desain template yang aktif di sini (A4 atau thermal Bluetooth).',
+      'Voucher yang sudah dipakai dan kedaluwarsa terlihat dari statusnya.',
+    ],
+    notes: ['Generate massal sampai 25.000 voucher bisa memakan waktu; jangan tutup halaman sampai selesai.'],
+    related: [
+      { label: 'Profil Hotspot', href: '/admin/hotspot/profile' },
+      { label: 'Template Voucher', href: '/admin/hotspot/template' },
+    ],
+  },
+  {
+    path: '/admin/hotspot/profile',
+    title: 'Profil Hotspot',
+    section: S.customers,
+    summary: 'Jenis voucher yang dijual: kecepatan, masa berlaku atau durasi, kuota, harga modal, harga jual, dan fee agen.',
+    steps: [
+      'Klik Tambah Profil, beri nama yang mudah dibaca, misalnya 3Jam-5M.',
+      'Isi kecepatan, masa berlaku, dan harga. Fee reseller adalah bagian agen dari setiap penjualan.',
+      'Klik Sync ke Router bila router memakai user profile hotspot lokal.',
+    ],
+  },
+  {
+    path: '/admin/hotspot/template',
+    title: 'Template Voucher',
+    section: S.customers,
+    summary: 'Desain cetak voucher. Ada model bawaan (termasuk 50 dan 60 voucher per A4) dan template HTML sendiri.',
+    steps: [
+      'Klik Tambah Template, pilih model bawaan atau tempel HTML sendiri.',
+      'Atur warna bila model mendukungnya, lalu lihat Preview.',
+      'Tandai satu template sebagai Default untuk cetak cepat.',
+    ],
+  },
+  {
+    path: '/admin/hotspot/evoucher',
+    title: 'Pesanan E-Voucher',
+    section: S.customers,
+    summary: 'Pembelian voucher online oleh pelanggan umum. Voucher dikirim otomatis lewat WhatsApp atau email setelah lunas.',
+    steps: [
+      'Pantau pesanan yang Tertunda; link bayarnya berlaku 24 jam.',
+      'Kirim Ulang Voucher bila pembeli belum menerima kodenya.',
+      'Batalkan pesanan yang tidak akan dibayar.',
+    ],
+    related: [{ label: 'Payment Gateway', href: '/admin/payment-gateway' }],
+  },
+  {
+    path: '/admin/hotspot/agent',
+    title: 'Daftar Agen',
+    section: S.customers,
+    summary: 'Reseller voucher. Agen login di portal /agent, membeli voucher dari saldonya, dan menjualnya kembali.',
+    steps: [
+      'Klik Tambah Agen: isi nama, telepon, dan router tempat voucher agen dipakai.',
+      'Isi saldo agen lewat Sesuaikan Saldo, atau setujui deposit yang diajukan agen.',
+      'Lihat stok voucher dan riwayat penjualan tiap agen.',
+      'Agen juga bisa memakai aplikasi Android agen: bagikan APK dari Download APK. Agar notifikasi push jalan, daftarkan id.my.dtnetwork.agent_app di Firebase dan unggah ulang google-services.json di Download APK.',
+    ],
+    related: [
+      { label: 'Deposit Agen', href: '/admin/hotspot/agent/deposits' },
+      { label: 'Laporan Agen', href: '/admin/hotspot/agent-report' },
+    ],
+  },
+  {
+    path: '/admin/hotspot/agent-report',
+    title: 'Laporan Agen',
+    section: S.customers,
+    summary: 'Penjualan voucher per agen, harian atau bulanan: stok, terjual, pendapatan, komisi agen, dan bagian admin.',
+    steps: ['Pilih jenis laporan, periode, dan agen.', 'Klik Generate, lalu buka Detail untuk rincian per paket.'],
+  },
+  {
+    path: '/admin/topup-requests',
+    title: 'Permintaan Top-Up Agen',
+    section: S.customers,
+    summary: 'Permintaan isi saldo dari agen beserta bukti transfernya.',
+    steps: ['Buka bukti transfer dan cocokkan dengan mutasi rekening.', 'Setujui untuk menambah saldo agen, atau Tolak bila tidak sesuai.'],
+  },
+  {
+    path: '/admin/isolated-users',
+    title: 'Pelanggan Terisolir',
+    section: S.customers,
+    summary: 'Pelanggan yang sedang diisolir karena menunggak, lengkap dengan tunggakan dan status koneksinya.',
+    steps: [
+      'Salin atau buka link bayar pelanggan, lalu kirim lewat WhatsApp dengan tombol Kirim WA.',
+      'Lihat daftar invoice yang belum dibayar per pelanggan.',
+      'Begitu tagihan lunas, isolir dibuka otomatis.',
+    ],
+    related: [{ label: 'Pengaturan Isolasi', href: '/admin/settings/isolation' }],
+  },
+  {
+    path: '/admin/ont-removal-tasks',
+    title: 'Tugas Cabut ONT',
+    section: S.customers,
+    summary: 'Perintah mengambil perangkat dari pelanggan terisolir yang berhenti berlangganan. Hanya admin yang bisa memerintahkannya.',
+    steps: ['Klik Buat Tugas, pilih pelanggan terisolir, lalu pilih teknisi, kolektor, atau keduanya.', 'Penerima melihat tugas di portal atau aplikasinya dan menandai Selesai setelah perangkat diambil. Bila dua-duanya ditugaskan, yang selesai lebih dulu menutup tugas.'],
+    notes: ['Tugas dibatalkan otomatis bila pelanggan melunasi tagihan atau aktif kembali.', 'Kolektor tidak bisa membuat tugas cabut ONT sendiri.'],
+  },
+  {
+    path: '/admin/settings/isolation',
+    title: 'Pengaturan Isolasi',
+    section: S.customers,
+    summary: 'Aturan isolir otomatis: kapan pelanggan diisolir, dan apa yang masih bisa dibuka saat terisolir.',
+    steps: [
+      'Aktifkan Auto Isolasi. Pemeriksaan berjalan setiap jam.',
+      'Isi masa tenggang dalam hari. Prepaid diisolir setelah masa aktif habis ditambah masa tenggang; Postpaid setelah tagihannya lewat jatuh tempo ditambah masa tenggang.',
+      'Isi IP pool isolir (format CIDR) dan IP server billing (harus IP, bukan nama domain).',
+      'Lanjutkan ke Setup MikroTik untuk memasang script di router.',
+    ],
+    notes: ['Izinkan DNS dan Akses Payment harus aktif agar pelanggan terisolir tetap bisa membuka halaman bayar.'],
+    related: [
+      { label: 'Setup MikroTik', href: '/admin/settings/isolation/mikrotik' },
+      { label: 'Template Isolasi', href: '/admin/settings/isolation/templates' },
+    ],
+  },
+  {
+    path: '/admin/settings/isolation/mikrotik',
+    title: 'Setup MikroTik Isolir',
+    section: S.customers,
+    summary: 'Script MikroTik yang dibuat dari pengaturan isolasi Anda: IP pool, PPP profile, firewall, dan NAT redirect ke halaman bayar.',
+    steps: [
+      'Pastikan IP Server di Pengaturan Isolasi sudah berupa alamat IP.',
+      'Klik Download Complete Script atau Copy All Scripts.',
+      'Tempel di terminal MikroTik setiap router NAS.',
+    ],
+    notes: ['Bila pengaturan isolasi diubah, pasang ulang script ini di router.'],
+  },
+  {
+    path: '/admin/referrals',
+    title: 'Daftar Referral',
+    section: S.customers,
+    summary: 'Pelanggan yang mengajak pelanggan baru dan reward saldo yang menjadi haknya.',
+    steps: ['Reward Pending menunggu syaratnya terpenuhi (sesuai Pengaturan Referral).', 'Klik Kreditkan untuk memasukkan saldo secara manual, atau Kadaluarkan bila tidak berlaku.'],
+    related: [{ label: 'Pengaturan Referral', href: '/admin/settings/referral' }],
+  },
+  {
+    path: '/admin/settings/referral',
+    title: 'Pengaturan Referral',
+    section: S.customers,
+    summary: 'Program Ajak Teman: besar bonus untuk pengajak dan kapan bonus diberikan.',
+    steps: ['Aktifkan sistem referral.', 'Pilih kapan reward diberikan: setelah pembayaran pertama (disarankan) atau saat registrasi.', 'Isi nominal bonus, lalu simpan.'],
+  },
+
+  // Tagihan & Transaksi
+  {
+    path: '/admin/invoices',
+    title: 'Tagihan',
+    section: S.billing,
+    summary: 'Semua invoice pelanggan. Tagihan prabayar dibuat otomatis setiap pagi untuk pelanggan yang jatuh temponya masuk rentang hari di Profil Perusahaan (bawaan 7 hari). Tagihan pascabayar dibuat otomatis hanya pada tanggal 1 setiap bulan (zona waktu perusahaan).',
+    steps: [
+      'Saring per status: Belum Bayar, Jatuh Tempo, Lunas.',
+      'Kirim pengingat satu pelanggan lewat WhatsApp, atau pilih beberapa invoice lalu Broadcast Tagihan.',
+      'Salin link bayar untuk dikirim manual.',
+      'Klik Tandai Lunas untuk pembayaran yang diterima di luar sistem. Pilih Diterima oleh (kantor atau kolektor) dan metodenya, Tunai atau Transfer. Bila diterima kolektor, pembayarannya masuk ke Setoran Kolektor.',
+      'Cetak invoice atau export ke Excel/PDF. Export mengikuti filter yang aktif (bulan, tab, pencarian, instalatur) dan memuat kolom Instalatur.',
+      'Saring per Instalatur, atau aktifkan pengelompokan per instalatur untuk melihat jumlah dan total tiap pemasang di atas daftar.',
+    ],
+    notes: [
+      'Pembayaran lewat payment gateway dan QRIS Mandiri melunasi invoice otomatis; tidak perlu ditandai manual.',
+      'Pengingat otomatis diatur di WhatsApp > Pengaturan Reminder.',
+      'Tagihan bulan lalu yang belum lunas tidak hilang saat tagihan pascabayar bulan baru dibuat tanggal 1, jadi pelanggan bisa punya dua tagihan terbuka sekaligus.',
+      'Tombol Generate Tagihan manual dan menjalankan job dari halaman Cron Jobs tidak terikat tanggal 1; keduanya bisa dipakai kapan saja.',
+    ],
+    related: [
+      { label: 'Pengaturan Reminder', href: '/admin/settings/whatsapp?tab=notifications' },
+      { label: 'Profil Perusahaan', href: '/admin/settings/company' },
+    ],
+  },
+  {
+    path: '/admin/payment-gateway',
+    title: 'Payment Gateway',
+    section: S.billing,
+    summary: 'Cara bayar online untuk tagihan, perpanjangan, top-up, dan voucher: Midtrans, Xendit, Duitku, Tripay, dan QRIS Mandiri.',
+    steps: [
+      'Salin Webhook URL dan pasang di dashboard gateway, agar pembayaran tercatat otomatis.',
+      'Buka tab gateway, isi key dari akun gateway, pilih Sandbox untuk uji atau Production untuk transaksi nyata, lalu aktifkan.',
+      'QRIS Mandiri memakai QRIS rekening Anda sendiri tanpa biaya admin. Pembayaran dikonfirmasi oleh Kasir QRIS di aplikasi admin Android yang membaca notifikasi DANA atau bank.',
+      'Pantau Webhook Logs untuk memastikan notifikasi dari gateway diterima.',
+    ],
+    notes: [
+      'Bila pembayaran berhasil di gateway tetapi invoice belum lunas, cek Webhook Logs: biasanya Webhook URL belum terpasang atau key salah.',
+      'Gunakan Simulasi Pembayaran QRIS untuk menguji alur tanpa HP Android.',
+    ],
+  },
+  {
+    path: '/admin/manual-payments',
+    title: 'Pembayaran Manual',
+    section: S.billing,
+    summary: 'Konfirmasi transfer bank dari pelanggan beserta bukti transfernya.',
+    steps: [
+      'Buka Lihat Detail, cocokkan nominal dan nama pengirim dengan mutasi rekening.',
+      'Setujui: invoice menjadi lunas dan pelanggan menerima pemberitahuan.',
+      'Tolak dengan alasan bila bukti tidak sesuai.',
+    ],
+    related: [{ label: 'Rekening Bank', href: '/admin/payment/bank-accounts' }],
+  },
+  {
+    path: '/admin/payment/bank-accounts',
+    title: 'Rekening Bank',
+    section: S.billing,
+    summary: 'Rekening tujuan transfer yang ditampilkan di halaman pembayaran manual pelanggan.',
+    steps: ['Klik Tambah Rekening, isi bank, nomor, dan nama pemilik persis seperti di buku tabungan.', 'Simpan Pengaturan.'],
+  },
+  {
+    path: '/admin/keuangan',
+    title: 'Riwayat Transaksi',
+    section: S.billing,
+    summary: 'Buku kas: pemasukan otomatis dari tagihan dan voucher, ditambah pemasukan dan pengeluaran yang dicatat manual.',
+    steps: [
+      'Pilih periode (bulan ini, bulan lalu, tahun ini) untuk melihat pendapatan, pengeluaran, dan saldo.',
+      'Klik Tambah Transaksi untuk mencatat pemasukan lain atau pengeluaran.',
+      'Atur kategori di tab Kategori, lalu export ke Excel atau PDF.',
+      'Saring per Instalatur atau kelompokkan per instalatur untuk melihat pemasukan tiap pemasang. Transaksi dihubungkan ke pelanggannya dari nomor referensi.',
+      'Hapus Sesuai Filter menghapus persis transaksi yang tampil, termasuk filter instalatur.',
+    ],
+    notes: [
+      'Pembayaran yang dilunasi kolektor (tunai atau transfer, dari portal web atau aplikasi) dan tandai lunas oleh admin dicatat di kategori Pembayaran PPPoE. Pembayaran lama yang belum tercatat diisi oleh Rekonsiliasi Keuangan.',
+      'Bukti transfer kolektor yang ditolak menghapus catatan pembayaran dan barisnya di sini.',
+    ],
+    related: [
+      { label: 'Biaya Operasional', href: '/admin/keuangan/pengeluaran' },
+      { label: 'Instalatur', href: '/admin/pppoe/installers' },
+    ],
+  },
+  {
+    path: '/admin/keuangan/pengeluaran',
+    title: 'Biaya Operasional',
+    section: S.billing,
+    summary: 'Pengeluaran rutin yang dibayar dari pendapatan: bandwidth, gaji, alat, sewa, dan lainnya, dibandingkan dengan pendapatan bulan itu.',
+    steps: [
+      'Bila belum ada kategori, klik Pasang kategori bawaan.',
+      'Klik Catat biaya untuk setiap pembayaran, isi kategori, jumlah, tanggal, dan keterangan.',
+      'Lihat sisa pendapatan setelah biaya dan perbandingannya dengan bulan lalu.',
+    ],
+  },
+  {
+    path: '/admin/keuangan/kewajiban',
+    title: 'Kewajiban BHP & USO',
+    section: S.billing,
+    summary: 'Menghitung BHP Telekomunikasi dan USO satu tahun buku untuk ISP berizin, dari pendapatan tanpa PPN dikurangi piutang tak tertagih dan interkoneksi.',
+    steps: [
+      'Buka Pengaturan, periksa tarif BHP 0,5% dan USO 1,25%, pilih dasar pendapatan sesuai pembukuan, isi NPWP dan nomor izin, lalu simpan. Menyimpan juga menyalakan pengingat setiap April.',
+      'Periksa kategori pemasukan yang dihitung. Deposit, top-up, dan reward tidak dihitung sebagai pendapatan.',
+      'Klik Tambah di Penyesuaian untuk mencatat tagihan yang tidak akan tertagih, biaya interkoneksi ke penyelenggara lain, pendapatan bukan telekomunikasi, dan pendapatan di luar panel.',
+      'Pilih tahun buku, cocokkan rekap bulanan dengan pembukuan, lalu export ke Excel atau PDF.',
+    ],
+    notes: [
+      'BHP dan USO adalah biaya ISP, jadi tidak ditambahkan ke tagihan pelanggan.',
+      'Angkanya perkiraan. Cocokkan dengan pedoman dan surat tagihan Komdigi sebelum membayar.',
+      'Biaya pemasangan ikut dihitung. Bila akuntan menganggapnya bukan pendapatan telekomunikasi, catat sebagai Pendapatan bukan telekomunikasi.',
+      'Penghapusan tagihan tidak mengubah status tagihan. Bila tagihan itu kemudian dibayar, penyesuaiannya otomatis tidak dihitung.',
+      'Export Data jenis Tagihan kini menampilkan DPP dan PPN per pelanggan.',
+    ],
+    related: [
+      { label: 'Export Data', href: '/admin/laporan' },
+      { label: 'Riwayat Transaksi', href: '/admin/keuangan' },
+    ],
+  },
+  {
+    path: '/admin/hotspot/agent/deposits',
+    title: 'Deposit Agen',
+    section: S.billing,
+    summary: 'Transfer deposit saldo dari agen yang perlu diverifikasi.',
+    steps: ['Lihat bukti transfer dan rekening tujuannya.', 'Setujui untuk menambah saldo agen, atau Tolak.'],
+    notes: ['Saat deposit disetujui, notifikasi juga dikirim ke aplikasi admin (bila Firebase sudah diatur di Aplikasi Android).'],
+    related: [{ label: 'Permintaan Top-Up Agen', href: '/admin/topup-requests' }],
+  },
+  {
+    path: '/admin/hotspot/rekap-voucher',
+    title: 'Rekap Voucher',
+    section: S.billing,
+    summary: 'Rekap per batch voucher: jumlah, stok, terjual, kedaluwarsa, pendapatan, bagian admin, dan profit agen.',
+    steps: ['Saring per agen atau profil.', 'Lihat rincian per hari dan pendapatan per agen, lalu Export bila perlu.'],
+  },
+  {
+    path: '/admin/collector-settlements',
+    title: 'Setoran Kolektor',
+    section: S.billing,
+    summary: 'Uang yang ditagih kolektor di lapangan per hari, untuk dicocokkan dengan setoran yang diterima.',
+    steps: [
+      'Atur rentang tanggal dan saring per kolektor, Metode bayar (Tunai atau Transfer), atau Status konfirmasi (Belum atau Sudah).',
+      'Tiap baris sudah memuat pelanggan lengkap, kolektor, jumlah tagihan, dan metode bayar. Tidak perlu membuka rincian.',
+      'Cocokkan total tunai dan transfer dengan uang yang disetor, lalu klik Konfirmasi pada barisnya. untuk banyak pelanggan sekaligus, centang barisnya lalu konfirmasi sekaligus.',
+      'Batal Konfirmasi bila ternyata keliru.',
+      'Tagihan yang dilunasi tanpa kolektor tampil di panel tersendiri; tetapkan kolektornya agar ikut disetor.',
+    ],
+    notes: ['Kolektor mendapat notifikasi (lonceng, web push, dan aplikasi) saat setorannya dikonfirmasi atau ditinjau.'],
+    related: [
+      { label: 'Bukti Transfer Kolektor', href: '/admin/payment-proofs' },
+      { label: 'Tagihan', href: '/admin/invoices' },
+    ],
+  },
+  {
+    path: '/admin/payment-proofs',
+    title: 'Verifikasi Bukti Transfer',
+    section: S.billing,
+    summary: 'Bukti transfer yang diunggah kolektor saat pelanggan membayar lewat transfer.',
+    steps: ['Buka bukti, cocokkan nominal dan invoicenya.', 'Setujui, atau Tolak dengan alasan (misalnya bukti tidak jelas atau nominal tidak sesuai).'],
+  },
+  {
+    path: '/admin/laporan',
+    title: 'Laporan & Export',
+    section: S.billing,
+    summary: 'Laporan invoice, pembayaran, pelanggan, pendapatan per paket, dan pendapatan per instalatur, siap diekspor ke Excel atau PDF.',
+    steps: ['Pilih jenis laporan, rentang tanggal, status, dan Instalatur bila perlu.', 'Jenis Pendapatan per Instalatur memuat jumlah pelanggan, invoice, lunas, pendapatan, dan tertunggak tiap pemasang.', 'Klik Tampilkan Data untuk melihat ringkasan.', 'Klik Export Excel atau Export PDF.'],
+  },
+
+  // Jaringan
+  {
+    path: '/admin/sessions/pppoe',
+    title: 'Sesi PPPoE',
+    section: S.network,
+    summary: 'Pelanggan PPPoE yang sedang online: IP, MAC, router, waktu mulai, dan uptime.',
+    steps: [
+      'Klik Sinkron Ulang bila daftar terasa tidak cocok dengan router.',
+      'Pilih sesi lalu Kick User untuk memutus koneksi; pelanggan akan login ulang dengan pengaturan terbaru.',
+    ],
+    notes: ['Pelanggan yang tidak muncul di sini berarti belum login. Cek kabel/ONT, lalu uji username-nya di RadTest.'],
+    related: [{ label: 'RadTest', href: '/admin/freeradius/radtest' }],
+  },
+  {
+    path: '/admin/sessions/hotspot',
+    title: 'Sesi Hotspot',
+    section: S.network,
+    summary: 'Voucher hotspot yang sedang terhubung, per router dan agen.',
+    steps: ['Saring per router.', 'Pilih sesi lalu Putuskan untuk memaksa keluar.'],
+  },
+  {
+    path: '/admin/network/routers',
+    title: 'Router / NAS',
+    section: S.network,
+    summary: 'Router MikroTik yang melayani login PPPoE dan hotspot. Setiap router harus terdaftar di sini agar FreeRADIUS mau menjawabnya.',
+    steps: [
+      'Bila router tidak punya IP publik, sambungkan VPN dulu (VPN Server atau VPN Client).',
+      'Klik Tambah Router: isi IP (IP VPN bila lewat VPN), username dan password API MikroTik, dan secret RADIUS.',
+      'Klik Test & Simpan; router harus bisa dihubungi.',
+      'Isi latitude dan longitude bila ingin router tampil di Peta Jaringan: ketik, klik Pilih di Peta, atau Auto GPS dari perangkat Anda. Boleh dikosongkan.',
+      'Klik RADIUS Script, pilih versi RouterOS, salin, dan tempel di terminal MikroTik.',
+    ],
+    notes: [
+      'Error "unknown client" di log FreeRADIUS berarti IP yang dikirim router tidak sama dengan IP yang terdaftar di sini.',
+      'Router yang ditambah langsung ke database tidak dikenali; hapus lalu tambah ulang dari halaman ini.',
+    ],
+    related: [
+      { label: 'VPN Client', href: '/admin/network/vpn-client' },
+      { label: 'Log FreeRADIUS', href: '/admin/freeradius/logs' },
+    ],
+  },
+  {
+    path: '/admin/network/vpn-server',
+    title: 'VPN Server',
+    section: S.network,
+    summary: 'Server VPN (MikroTik CHR atau VPS) tempat router pelanggan tersambung bila tidak punya IP publik. Mendukung L2TP, SSTP, PPTP, dan WireGuard.',
+    steps: [
+      'Tambahkan server: host, username, dan password API atau SSH, lalu uji koneksi.',
+      'Jalankan setup otomatis untuk mengaktifkan protokol VPN di server.',
+      'Untuk WireGuard di VPS ini, tambah peer per router NAS.',
+    ],
+    notes: ['RouterOS 6 tidak mendukung WireGuard; pakai L2TP atau SSTP.'],
+    related: [{ label: 'VPN Client', href: '/admin/network/vpn-client' }],
+  },
+  {
+    path: '/admin/network/vpn-client',
+    title: 'VPN Client',
+    section: S.network,
+    summary: 'Akun VPN untuk setiap router NAS, agar router di balik NAT bisa dijangkau billing dan FreeRADIUS.',
+    steps: [
+      'Pastikan VPN Server sudah siap.',
+      'Klik Tambah VPN Client, pilih protokol. Simpan kredensial yang ditampilkan.',
+      'Salin script dan tempel di router NAS.',
+      'Pakai IP VPN client itu saat menambah router di Router / NAS.',
+    ],
+  },
+  {
+    path: '/admin/network/olts',
+    title: 'Data OLT',
+    section: S.network,
+    summary: 'Daftar OLT (ZTE, Huawei, FiberHome, C-Data, HSGQ, V-SOL, Hioso, BDCOM, Raisecom, Dasan) beserta akses SNMP/Telnet untuk pemantauan ONU.',
+    steps: [
+      'Klik Tambah OLT, pilih model yang sesuai, isi IP, community SNMP, dan akses Telnet bila diminta.',
+      'Isi koordinat agar OLT tampil di peta.',
+      'Hubungkan OLT ke router uplink-nya bila dipakai untuk ping dan peta jalur.',
+      'SNMP punya dua community: Baca (dipakai pemantauan) dan Tulis (opsional, untuk perintah SNMP SET yang belum dipakai fitur apa pun). Community tulis tidak ditampilkan lagi setelah disimpan; kosongkan bila tidak diubah, atau centang hapus.',
+      'Tombol Uji Koneksi memakai isian form. Saat mengubah OLT, kolom password yang dikosongkan berarti memakai password tersimpan.',
+      'Pilih merek sesuai OLT. Bila ragu, pilih Otomatis: merek dikenali dari OLT-nya. Uji Koneksi SNMP lalu menyebut merek, profil, dan jumlah ONU yang terbaca.',
+      'Impor dari Excel atau CSV langsung mengaktifkan pemantauan; pastikan username dan password terisi agar login ke OLT berhasil.',
+    ],
+    notes: [
+      'OLT baru dibuat di sini. Peta Jaringan hanya menempatkan OLT yang sudah ada.',
+      'C-Data, HSGQ, dan V-SOL dibaca lewat SNMP dengan beberapa kemungkinan nomor OID, karena nomor kolom berbeda antar firmware. Belum semua teruji pada OLT sungguhan, jadi periksa hasil Uji Koneksi dan bandingkan satu dua ONU dengan tampilan OLT.',
+      'Bila Uji Koneksi menyebut tabel ONU belum terbaca, periksa community dan versi SNMP, atau pilih merek manual.',
+      'Hioso: isi username dan password OLT agar halaman web OLT dibaca (port bawaan 80, bisa diubah di isian Port Web). Halaman itu menjadi sumber utama daftar ONU karena memuat semua PON, daya, jarak, dan alasan offline; SNMP dipakai bila halaman tidak terbaca. Aktifkan Telnet untuk suhu, memori, dan CPU. OLT tetap online bila salah satu dari web, Telnet, atau SNMP menjawab. Uji Koneksi menampilkan hasil Web dan Telnet beserta alasan bila gagal.',
+      'Tab Port Map pada detail OLT: ZTE tampil sebagai diagram kartu, merek lain sebagai daftar port PON dan uplink. Klik port PON untuk melihat ONU di port itu. Tombol Baca modul optik (ZTE dan Hioso, butuh Telnet) membaca modul optik port tersebut.',
+      'Reboot ONU Hioso dan ZTE memakai Telnet. Pada ZTE, ONU merek lain di-reboot dengan mematikan interface-nya sebentar. Tombol Config mengganti nama ONU ZTE dan Hioso; nama Hioso hanya huruf, angka, titik, garis bawah, dan tanda hubung.',
+      'Uji Koneksi juga menampilkan jumlah baris data per kolom. Angka 0 pada nama, serial, atau Rx berarti OLT tidak mengisi kolom itu lewat profil tersebut. Kirim tampilan itu bila ada data yang tidak muncul.',
+    ],
+    related: [{ label: 'Monitoring OLT', href: '/admin/olt/monitoring' }],
+  },
+  {
+    path: '/admin/olt/monitoring',
+    title: 'Monitoring OLT',
+    section: S.network,
+    summary: 'Kondisi setiap OLT: ONU online dan offline, suhu, CPU, memori, uptime, dan alert aktif.',
+    steps: [
+      'Klik Poll Semua untuk mengambil data terbaru, atau Poll Manual per OLT.',
+      'Buka Detail untuk daftar ONU dan sinyalnya. Tab di halaman detail: ONU List, Port Map, Alerts, Settings, dan Logs.',
+      'Di ONU List, tiap ONU menampilkan label SN / MAC, lokasi (frame/slot/port:nomor ONU), daya Rx, kualitas sinyal, jarak, dan pelanggan yang terhubung. Pada OLT Hioso, MAC adalah identitas ONU, jadi SN dan MAC sama.',
+      'Klik Detail pada satu ONU untuk membuka jendela rincian. Isinya bisa digulir (scroll) di HP maupun komputer.',
+      'Klik Assign untuk menghubungkan ONU dengan pelanggan, lalu Config atau Reboot bila perlu.',
+    ],
+    notes: [
+      'Data diperbarui otomatis oleh job OLT Poll setiap 5 menit.',
+      'Rincian langsung dari OLT (layanan, VLAN, profil, dan keluaran CLI) saat ini hanya tersedia untuk OLT ZTE dan butuh Telnet aktif. Untuk Hioso dan merek lain, jendela rincian menampilkan data dari polling terakhir: SN/MAC, tipe, Rx, Tx, suhu, jarak, dan waktu terakhir terlihat; jendelanya akan menjelaskan hal ini.',
+      'Pada ZTE, nomor port di panel ditampilkan sesuai perintah CLI (mulai dari 1), sedangkan database menyimpannya mulai dari 0. Selisih satu itu normal.',
+    ],
+  },
+  {
+    path: '/admin/olt/alerts',
+    title: 'Alert OLT',
+    section: S.network,
+    summary: 'Kejadian di jaringan optik: OLT offline, suhu tinggi, ONU offline, sinyal lemah, dying gasp (listrik pelanggan padam), dan ONU tidak sah.',
+    steps: [
+      'Saring per tingkat (critical, warning, info) dan jenis.',
+      'Dahulukan alert critical, misalnya OLT offline.',
+      'Tandai Selesai setelah masalah ditangani.',
+    ],
+    notes: ['Dying gasp berarti ONU sempat mengirim sinyal terakhir karena listrik di rumah pelanggan padam, bukan kerusakan fiber. Beberapa ONU offline sekaligus di satu port PON biasanya menunjuk ke kabel atau perangkat di port itu.'],
+    related: [{ label: 'Monitoring OLT', href: '/admin/olt/monitoring' }],
+  },
+  {
+    path: '/admin/genieacs/devices',
+    title: 'Perangkat GenieACS',
+    section: S.network,
+    summary: 'ONT/router pelanggan yang terhubung ke GenieACS (TR-069): status, sinyal, WiFi, dan WAN.',
+    steps: [
+      'Cari perangkat dengan nomor seri atau username PPPoE.',
+      'Buka detail untuk ganti SSID dan password WiFi, reboot, atau refresh parameter.',
+    ],
+    notes: ['Perintah dikirim saat perangkat berkomunikasi dengan GenieACS; perangkat offline baru menjalankannya saat online.'],
+    related: [
+      { label: 'Pengaturan GenieACS', href: '/admin/genieacs/settings' },
+      { label: 'Panduan GenieACS lengkap', href: '/admin/genieacs/guide' },
+    ],
+  },
+  {
+    path: '/admin/genieacs/tasks',
+    title: 'Task GenieACS',
+    section: S.network,
+    summary: 'Antrian perintah TR-069 ke perangkat: menunggu, selesai, atau gagal.',
+    steps: ['Task gagal bisa di-retry atau dihapus.', 'Aktifkan auto-refresh untuk memantau task yang sedang berjalan.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/virtual-parameters',
+    title: 'Virtual Parameters',
+    section: S.network,
+    summary: 'Parameter buatan sendiri yang dihitung dari data perangkat, misalnya redaman (RX power) atau username PPPoE, agar seragam di semua merek ONT.',
+    steps: ['Tambah parameter dengan nama, path, dan ekspresi.', 'Pakai di Parameter Config untuk ditampilkan di daftar perangkat.'],
+    notes: ['Nama virtual parameter peka huruf besar-kecil.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/parameter-config',
+    title: 'Konfigurasi Tampilan Parameter',
+    section: S.network,
+    summary: 'Memilih parameter yang tampil di daftar dan detail perangkat, beserta urutannya.',
+    steps: ['Atur label dan path parameter.', 'Seret untuk mengubah urutan, lalu Simpan Urutan.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/presets',
+    title: 'Presets GenieACS',
+    section: S.network,
+    summary: 'Aturan kapan provision dijalankan ke perangkat (channel, bobot, dan prasyarat).',
+    steps: ['Buat preset dalam format JSON. Field _id wajib.', 'Backup sebelum mengubah preset yang sudah dipakai.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/vp-scripts',
+    title: 'VP Scripts',
+    section: S.network,
+    summary: 'Script virtual parameter yang disimpan di database lalu disinkron ke GenieACS.',
+    steps: ['Cara tercepat: buka detail perangkat, pilih parameter, klik Generate VP.', 'Klik Sync All ke GenieACS setelah mengubah script.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/provisions',
+    title: 'Provisions GenieACS',
+    section: S.network,
+    summary: 'Script yang dijalankan GenieACS ke perangkat saat preset terpenuhi.',
+    steps: ['Buat provision dengan ID dan script JavaScript.', 'Hubungkan ke preset agar dijalankan.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/faults',
+    title: 'Faults GenieACS',
+    section: S.network,
+    summary: 'Kegagalan provisioning per perangkat, untuk mencari perangkat yang tidak menerima perintah.',
+    steps: ['Saring per device ID.', 'Hapus fault setelah penyebabnya diperbaiki agar perangkat dicoba lagi.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/config',
+    title: 'Config GenieACS',
+    section: S.network,
+    summary: 'Pengaturan runtime server GenieACS (key dan value), misalnya cwmp.realm.',
+    steps: ['Ubah hanya bila tahu efeknya; kesalahan di sini memengaruhi semua perangkat.', 'Catat nilai lama sebelum mengubah, supaya mudah dikembalikan.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/auto-provision',
+    title: 'Auto-Provision',
+    section: S.network,
+    summary: 'Parameter yang diatur otomatis ke setiap perangkat saat melapor ke GenieACS, misalnya interval inform.',
+    steps: ['Tambah parameter dan nilainya.', 'Script tambahan bersifat opsional dan ditambahkan di akhir provision.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/settings',
+    title: 'Pengaturan GenieACS',
+    section: S.network,
+    summary: 'Koneksi panel ke server GenieACS lewat NBI API (port bawaan 7557).',
+    steps: ['Isi URL server lengkap dengan port NBI, username, dan password.', 'Klik uji koneksi; bila berhasil, jumlah device terdaftar tampil.', 'Aktifkan lalu simpan.'],
+    notes: ['Jangan buka port NBI ke internet tanpa pembatasan; lihat panduan keamanan NBI di halaman ini.'],
+    related: [{ label: 'Panduan GenieACS', href: '/admin/genieacs/guide' }],
+  },
+  {
+    path: '/admin/genieacs/guide',
+    title: 'Panduan GenieACS',
+    section: S.network,
+    summary: 'Panduan lengkap GenieACS: setup server, konfigurasi ONT, WiFi, task, virtual parameter, dan troubleshooting.',
+    steps: ['Mulai dari Overview dan Setup GenieACS, lalu baca bagian yang dibutuhkan.', 'Untuk mengganti WiFi pelanggan, lihat bagian WiFi Configuration lalu kerjakan di Perangkat GenieACS.'],
+    related: [{ label: 'Perangkat GenieACS', href: '/admin/genieacs/devices' }],
+  },
+  {
+    path: '/admin/freeradius/status',
+    title: 'Status FreeRADIUS',
+    section: S.network,
+    summary: 'Kondisi layanan FreeRADIUS yang memeriksa login PPPoE dan hotspot: berjalan atau berhenti, uptime, dan jumlah permintaan.',
+    steps: ['Pastikan status Berjalan.', 'Restart hanya bila diperlukan, misalnya setelah mengubah konfigurasi.'],
+    notes: [
+      'Menghentikan layanan membuat login baru gagal; sesi yang sudah online tetap jalan.',
+      'Bila status Berjalan tetapi pelanggan tetap tidak bisa login, lanjut ke RadTest untuk menguji satu akun, lalu Log Langsung untuk melihat penolakannya.',
+    ],
+    related: [
+      { label: 'RadTest', href: '/admin/freeradius/radtest' },
+      { label: 'Log FreeRADIUS', href: '/admin/freeradius/logs' },
+    ],
+  },
+  {
+    path: '/admin/freeradius/config',
+    title: 'Editor Konfigurasi FreeRADIUS',
+    section: S.network,
+    summary: 'Mengedit file konfigurasi FreeRADIUS langsung dari panel.',
+    steps: ['Buat backup config dulu di menu Backup FreeRADIUS.', 'Pilih file, ubah, Simpan Perubahan (sintaks diperiksa), lalu restart layanan.'],
+    notes: ['Kesalahan di sini bisa membuat semua pelanggan gagal login. Ubah hanya bila paham FreeRADIUS.'],
+    related: [{ label: 'Backup FreeRADIUS', href: '/admin/freeradius/backup' }],
+  },
+  {
+    path: '/admin/freeradius/radtest',
+    title: 'RadTest',
+    section: S.network,
+    summary: 'Menguji login satu username ke RADIUS tanpa router, untuk memastikan masalah ada di akun atau di jaringan.',
+    steps: ['Isi username dan password pelanggan, IP NAS, dan shared secret.', 'Jalankan. Access-Accept berarti akun benar; Access-Reject berarti username, password, atau status akun bermasalah.'],
+    notes: ['Bila RadTest berhasil tetapi pelanggan tetap ditolak di router, masalahnya ada di router atau pendaftaran NAS-nya, bukan di akun. Lihat Log FreeRADIUS dan Router / NAS.'],
+    related: [
+      { label: 'Log FreeRADIUS', href: '/admin/freeradius/logs' },
+      { label: 'Log Autentikasi', href: '/admin/freeradius/auth-log' },
+      { label: 'Router / NAS', href: '/admin/network/routers' },
+    ],
+  },
+  {
+    path: '/admin/freeradius/radcheck',
+    title: 'RadCheck',
+    section: S.network,
+    summary: 'Atribut autentikasi mentah per username di tabel RADIUS.',
+    steps: ['Cari username untuk melihat atributnya.', 'Ubah lewat halaman pelanggan bila bisa; edit di sini hanya untuk kasus khusus.'],
+  },
+  {
+    path: '/admin/freeradius/logs',
+    title: 'Log FreeRADIUS',
+    section: S.network,
+    summary: 'Log FreeRADIUS secara langsung, untuk melihat penyebab login ditolak.',
+    steps: ['Cari username atau IP router.', '"unknown client" berarti router belum terdaftar atau IP-nya tidak cocok.'],
+    related: [{ label: 'Router / NAS', href: '/admin/network/routers' }],
+  },
+  {
+    path: '/admin/freeradius/auth-log',
+    title: 'Log Autentikasi',
+    section: S.network,
+    summary: 'Riwayat login diterima (Access-Accept) dan ditolak (Access-Reject) per username, untuk login yang diperiksa FreeRADIUS.',
+    steps: [
+      'Cari username pelanggan yang mengeluh tidak bisa konek.',
+      'Banyak Reject biasanya berarti password di ONT berbeda dengan di billing, atau username belum ada di billing.',
+    ],
+    notes: [
+      'Voucher hotspot dan PPPoE yang diautentikasi langsung oleh MikroTik (user hotspot atau secret PPP lokal di router) tidak tercatat di sini. Sesinya tetap terlihat di menu Sesi.',
+      'Log lebih tua dari 30 hari dihapus otomatis oleh job RADIUS Auth Log Cleanup.',
+    ],
+  },
+  {
+    path: '/admin/freeradius/backup',
+    title: 'Backup FreeRADIUS',
+    section: S.network,
+    summary: 'Arsip config FreeRADIUS untuk dipulihkan atau dipindah ke VPS lain. Hanya Super Admin.',
+    steps: [
+      'Klik Buat Backup sebelum mengubah konfigurasi.',
+      'Restore memulihkan file konfigurasi DT NETWORK. Config saat ini disimpan dulu, hasilnya diperiksa, dan config lama dikembalikan bila ditolak FreeRADIUS.',
+      'Untuk pindah server: unduh arsip dari VPS lama, lalu Upload & Restore di VPS baru.',
+    ],
+    notes: ['Saat restore, login database dan alamat API server ini tetap dipakai, bukan milik VPS asal.'],
+  },
+  {
+    path: '/admin/ippool',
+    title: 'IP Pool',
+    section: S.network,
+    summary: 'Pool alamat IP yang dibagikan RADIUS, dan pemetaannya ke group (paket) agar tiap paket mendapat rentang IP sendiri.',
+    steps: ['Klik Create Pool dan isi rentang IP.', 'Klik Map Group untuk menghubungkan pool ke group paket.'],
+    notes: ['Tidak wajib bila IP pelanggan sudah diatur oleh pool di MikroTik.'],
+  },
+
+  // Infrastruktur
+  {
+    path: '/admin/network/unified-map',
+    title: 'Peta Jaringan',
+    section: S.infra,
+    summary: 'Satu-satunya peta jaringan: router, OLT, OTB, Joint Closure, ODC, ODP, dan pelanggan berkoordinat, dengan garis sambungan antar perangkat.',
+    steps: [
+      'Pakai Filter untuk memilih jenis perangkat (termasuk Router) dan status.',
+      'Ganti latar peta (jalan, satelit, topografi) dan pakai Lokasi Saya saat di lapangan.',
+      'Garis relasi (OLT, OTB, ODC, ODP) digambar otomatis dari data induk tiap perangkat; garis putus-putus berarti dari data, bukan kabel fiber.',
+      'Data perangkat diinput di menu Infrastruktur (ODC, ODP, JC) dan OLT Management; peta hanya menampilkan. Mode Geser untuk koreksi titik.',
+    ],
+  },
+  {
+    path: '/admin/network/infrastruktur',
+    title: 'Infrastruktur Jaringan',
+    section: S.infra,
+    summary: 'Tabel OTB, Joint Closure, ODC, dan ODP beserta port dan sambungannya.',
+    steps: ['Pilih tab jenis perangkat.', 'Lihat di peta atau hapus dari tabel. Tombol Tambah membuka halaman ODC, ODP, atau Joint Closure untuk input dan pilih induknya; OTB ditempatkan lewat peta.'],
+  },
+  {
+    path: '/admin/network/diagrams',
+    title: 'Diagram Splitter',
+    section: S.infra,
+    summary: 'Diagram splitter per OTB, Joint Closure, ODC, dan ODP, termasuk penugasan tabung kabel ke JC.',
+    steps: ['Pilih OTB atau JC untuk melihat diagramnya.', 'Tugaskan tabung ke JC beserta panjang kabelnya.'],
+  },
+  {
+    path: '/admin/network/trace',
+    title: 'Network Trace',
+    section: S.infra,
+    summary: 'Melacak jalur dari satu perangkat ke perangkat lain, secara logis atau per core fiber.',
+    steps: ['Pilih node awal dan tujuan, lalu Lacak Jalur.', 'Untuk jalur fisik, isi ID core atau perangkat.'],
+  },
+  {
+    path: '/admin/network/odcs',
+    title: 'ODC',
+    section: S.infra,
+    summary: 'Optical Distribution Cabinet: titik bagi dari OLT ke beberapa ODP.',
+    steps: [
+      'Klik Add ODC, pilih OLT dan PON port, jumlah port, dan lokasinya.',
+      'Atur splitter (jenis, rasio, redaman) dari bagian Splitter; konfigurasinya tersimpan.',
+      'ODP dihubungkan ke ODC dari halaman ODP.',
+    ],
+  },
+  {
+    path: '/admin/network/odps',
+    title: 'ODP',
+    section: S.infra,
+    summary: 'Optical Distribution Point: kotak tempat kabel drop pelanggan terpasang.',
+    steps: [
+      'Klik Tambah ODP, pilih induknya (ODC atau ODP lain), port, dan lokasi.',
+      'Atur splitter ODP dari bagian Splitter; konfigurasi dan peta portnya tersimpan.',
+      'Tempatkan pelanggan ke port ODP di halaman Penempatan Pelanggan ODP, agar jalur dan peta lengkap.',
+    ],
+    notes: ['ODP yang masih punya pelanggan atau ODP anak tidak bisa dihapus. Pindahkan dulu. Kartu ODP menampilkan jumlah pelanggannya.'],
+    related: [{ label: 'Penempatan Pelanggan ODP', href: '/admin/network/customers' }],
+  },
+  {
+    path: '/admin/network/customers',
+    title: 'Penempatan Pelanggan ODP',
+    section: S.infra,
+    summary: 'Mencatat pelanggan terpasang di port ODP mana, beserta jarak kabel drop.',
+    steps: ['Klik Penugasan Baru, pilih pelanggan, ODP, dan nomor port.', 'Isi jarak dan catatan bila ada, lalu simpan.'],
+  },
+  {
+    path: '/admin/network/fiber-cables',
+    title: 'Kabel Fiber',
+    section: S.infra,
+    summary: 'Kabel fiber optik dengan susunan tube dan core (12 sampai 144 core).',
+    steps: ['Klik Tambah Kabel, pilih jenis dan jumlah core. Tube dan core dibuat otomatis.', 'Buka detail kabel untuk melihat tube dan core beserta statusnya.', 'Menghapus kabel ikut menghapus tube dan core-nya.'],
+    notes: ['Jumlah tube dan core tidak bisa diubah setelah kabel dibuat. Hapus lalu buat ulang bila salah.'],
+  },
+  {
+    path: '/admin/network/fiber-cores',
+    title: 'Core Fiber',
+    section: S.infra,
+    summary: 'Status setiap core: tersedia, terpakai, dipesan, atau rusak.',
+    steps: ['Saring per kabel dan status.', 'Pilih core lalu Assign, Release, Reserve, atau Tandai Rusak. Beberapa core bisa diproses sekaligus.'],
+  },
+  {
+    path: '/admin/network/splice-points',
+    title: 'Titik Splice',
+    section: S.infra,
+    summary: 'Sambungan antar core (fusion, mekanik, pigtail) beserta redamannya.',
+    steps: ['Klik Buat Splice, pilih dua core yang disambung dan isi redaman hasil ukur.', 'Pilih perangkat tempat sambungan berada (Joint Closure, OTB, atau lainnya) dan nomor tray-nya.', 'Menghapus splice mengembalikan core ke status tersedia.'],
+  },
+  {
+    path: '/admin/network/fiber-joint-closures',
+    title: 'Joint Closure',
+    section: S.infra,
+    summary: 'Joint Closure (JC) tempat kabel disambung atau dicabangkan: feeder, distribusi, atau sambungan core.',
+    steps: ['Klik Tambah Joint Closure, isi kode, tipe, jumlah fiber, dan lokasi.'],
+  },
+
+  // Manajemen
+  {
+    path: '/admin/tickets',
+    title: 'Tiket',
+    section: S.management,
+    summary: 'Keluhan dan gangguan dari pelanggan, beserta prioritas, status, dan teknisi yang menangani.',
+    steps: [
+      'Angka di atas daftar menghitung tiket per status. Klik salah satunya untuk menyaring daftar.',
+      'Klik Kirim ke Teknisi untuk membuat dan mengirim tiket. Isi data pelanggan, subjek, dan deskripsi.',
+      'Di bagian Area dan Penerima, pilih Area gangguan bila gangguannya terpusat di satu wilayah. Area ini tampil sebagai label di tiket.',
+      'Pilih penerima: Semua teknisi, Teknisi di area ini (teknisi yang area tugasnya cocok), atau Pilih teknisi untuk memilih satu per satu. Jumlah penerima tampil sebelum dikirim.',
+      'Tiket yang dikirim ke teknisi tertentu hanya terlihat oleh mereka di aplikasi dan portal teknisi sampai ada yang mengklaim. Penerima mendapat WhatsApp dan notifikasi aplikasi.',
+      'Di detail tiket, ubah status, prioritas, dan perkiraan perbaikan lewat panel Kelola tiket, lalu klik Simpan perubahan. Di aplikasi, pakai tombol Ubah status.',
+      'Laporan awal pelanggan tampil sebagai pesan pertama di Percakapan. Foto dan PDF (maksimal 5 per balasan, 10 MB) dilampirkan lewat tombol Foto.',
+      'Pilih Catatan internal di atas kotak balasan untuk pesan yang hanya dibaca admin dan teknisi. Pelanggan tidak melihatnya dan tidak diberi tahu.',
+    ],
+    notes: [
+      'Pilihan "Teknisi di area ini" butuh area tugas yang diisi di Kelola Teknisi. Bila belum ada teknisi di area itu, pilih teknisi manual.',
+      'Tiket untuk semua teknisi bisa diklaim siapa saja. Setelah satu teknisi mengklaim, teknisi lain tidak bisa mengambilnya.',
+    ],
+    related: [{ label: 'Kategori Tiket', href: '/admin/tickets/categories' }, { label: 'Kelola Teknisi', href: '/admin/technicians' }],
+  },
+  {
+    path: '/admin/tickets/categories',
+    title: 'Kategori Tiket',
+    section: S.management,
+    summary: 'Jenis keluhan yang dipilih pelanggan saat membuat tiket, misalnya Jaringan, Instalasi, atau Billing.',
+    steps: ['Tambah kategori dengan nama, deskripsi, dan warna.', 'Kategori yang masih punya tiket tidak bisa dihapus.'],
+  },
+  {
+    path: '/admin/logs/activity',
+    title: 'Log Aktivitas',
+    section: S.management,
+    summary: 'Catatan siapa melakukan apa di panel: login, perubahan pelanggan, tagihan, pembayaran, dan pengaturan.',
+    steps: ['Saring per modul atau cari username, aksi, atau IP.', 'Dipakai untuk menelusuri siapa mengubah data pelanggan, tagihan, atau pengaturan, dan kapan.'],
+  },
+  {
+    path: '/admin/management',
+    title: 'Admin & Role',
+    section: S.management,
+    summary: 'Akun staf kantor dan hak aksesnya: Super Admin, Keuangan, Customer Service, Marketing, dan Viewer.',
+    steps: [
+      'Klik Tambah User, isi username, password, dan pilih role.',
+      'Atur izin per user bila role bawaan kurang pas.',
+      'Bagikan alamat login portal yang tampil di halaman ini.',
+    ],
+    notes: ['Teknisi dibuat di Kelola Teknisi dan kolektor di Kelola Kolektor, bukan di sini.'],
+    related: [
+      { label: 'Kelola Teknisi', href: '/admin/technicians' },
+      { label: 'Kelola Kolektor', href: '/admin/collectors' },
+    ],
+  },
+  {
+    path: '/admin/technicians',
+    title: 'Kelola Teknisi',
+    section: S.management,
+    summary: 'Akun teknisi lapangan. Teknisi login di portal /technician dengan username dan password, sama seperti kolektor.',
+    steps: [
+      'Klik Tambah Teknisi, isi nama, nomor HP, username, dan password (minimal 6 karakter).',
+      'Bagikan alamat login teknisi yang tampil di atas daftar, beserta username dan passwordnya.',
+      'Di Edit atau saat menambah, centang Area tugas perbaikan: wilayah yang menjadi bagian teknisi ini. Area diambil dari menu Area. Satu teknisi bisa punya banyak area.',
+      'Pakai Edit untuk mengganti nama, email, atau password, dan Hapus untuk menghapus akun.',
+    ],
+    notes: [
+      'Area tugas dipakai saat mengirim tiket: admin bisa memilih "Teknisi di area ini" sehingga tiket hanya sampai ke teknisi wilayah itu.',
+      'Teknisi tanpa area tetap menerima tiket yang dikirim ke semua teknisi atau yang dipilih manual.',
+      'Nomor HP dan username tidak bisa diubah setelah dibuat.',
+      'Teknisi bertanda "Belum bisa login" dibuat sebelum login memakai username. Buka Edit, isi username dan password.',
+      'Teknisi yang dinonaktifkan langsung tidak bisa membuka portal.',
+    ],
+  },
+  {
+    path: '/admin/kepegawaian/karyawan',
+    title: 'Karyawan',
+    section: S.management,
+    summary: 'Profil kepegawaian teknisi, kolektor, dan karyawan kantor. Ini dasar untuk absensi, pelacakan lokasi, gaji, dan kasbon. Teknisi dan kolektor belum muncul di Pelacakan sebelum dibuat profilnya di sini.',
+    steps: [
+      'Buat akun login dulu di Kelola Teknisi, Kelola Kolektor, atau Admin & Role.',
+      'Klik Tambah Karyawan, pilih akunnya, lalu isi jenis, jabatan, tanggal masuk, shift bawaan, dan atasan.',
+      'Pakai Edit untuk mengubah profil. Klik tanda Aktif untuk menonaktifkan karyawan yang berhenti.',
+      'Centang "Aktifkan pelacakan lokasi" bila posisi karyawan itu perlu terlihat di Pelacakan. Karyawan tetap harus menyetujuinya di aplikasi.',
+      'Setelah profil dibuat, atur komponen gaji di halaman Gaji dan jadwal shift di Shift & Jadwal.',
+    ],
+    notes: [
+      'Profil tidak dihapus supaya riwayat tetap ada. Karyawan yang berhenti cukup dinonaktifkan; akun loginnya tidak ikut berubah.',
+      'Pelacakan butuh tiga hal sekaligus: tanda Pelacakan aktif di sini, persetujuan karyawan di aplikasi teknisi atau kolektor, dan karyawan sedang absen masuk. Salah satunya kurang, posisinya tidak dikirim.',
+      'Daftar orang di Pelacakan, Absensi, dan Gaji berasal dari halaman ini, bukan langsung dari Kelola Teknisi atau Kelola Kolektor. Akun di sana hanya untuk login.',
+      'Melihat daftar butuh hak akses attendance.view, mengubah butuh attendance.manage. Super admin otomatis boleh keduanya.',
+    ],
+    related: [{ label: 'Shift & Jadwal', href: '/admin/kepegawaian/shift' }],
+  },
+  {
+    path: '/admin/kepegawaian/shift',
+    title: 'Shift & Jadwal',
+    section: S.management,
+    summary: 'Atur jam kerja (shift), jadwal siapa memakai shift apa pada tanggal berapa, dan titik lokasi untuk absen.',
+    steps: [
+      'Tab Shift: klik Tambah Shift, isi nama dan jam mulai serta selesai. Jam selesai lebih kecil dari jam mulai berarti shift berakhir keesokan harinya.',
+      'Untuk teknisi yang jaga 24 jam, centang Siaga 24 jam. Satu giliran dihitung 24 jam dari jam mulai.',
+      'Tab Lokasi kerja: klik Tambah lokasi, isi nama (misalnya Kantor Pusat), lalu isi latitude dan longitude. Cara termudah: berdiri di titik itu, buka halaman ini dari HP atau laptop, dan klik "Pakai lokasi saya sekarang". Atau buka titiknya di peta, klik kanan, dan salin koordinatnya.',
+      'Isi Radius (10 sampai 5000 meter). Karyawan di dalam radius ini dianggap berada di lokasi. Mulai dari 100 meter lalu sesuaikan.',
+      'Kembali ke tab Shift, edit shift kantor, pilih Lokasi kerja, dan centang "Absen hanya di dalam radius lokasi kerja". Tanpa langkah ini radius hanya jadi penanda, tidak membatasi absen.',
+      'Tab Jadwal: centang karyawan, pilih shift, rentang tanggal, dan hari, lalu klik Terapkan jadwal. Pilih "Kosongkan jadwal" untuk menghapus.',
+    ],
+    notes: [
+      'Toleransi dipakai saat absen: masuk lewat jam mulai ditambah toleransi berstatus Terlambat. Itu hanya penanda, tidak ada potongan otomatis.',
+      'Shift atau lokasi yang sudah dipakai tidak bisa dihapus, hanya dinonaktifkan.',
+      'Radius sebaiknya diberi ruang lebih (misalnya 100 meter) karena GPS di dalam gedung kurang akurat.',
+      'Dengan radius wajib aktif, absen dari luar radius ditolak dan aplikasi menampilkan jarak dari lokasi. Tanpa radius wajib, absen tetap diterima dan baris absensi diberi penanda "di luar radius" untuk ditinjau.',
+      'Radius melekat pada shift, bukan pada karyawan. Karyawan kantor biasanya memakai shift dengan radius; teknisi dan kolektor di lapangan memakai shift tanpa radius.',
+      'Absen dengan lokasi palsu (mock location) atau akurasi GPS di atas 100 meter diberi penanda untuk ditinjau.',
+      'Menjadwalkan ulang tanggal yang sudah punya jadwal akan menggantinya. Rentang maksimal 62 hari sekali terapkan.',
+    ],
+    related: [{ label: 'Karyawan', href: '/admin/kepegawaian/karyawan' }],
+  },
+  {
+    path: '/admin/kepegawaian/absensi',
+    title: 'Absensi',
+    section: S.management,
+    summary: 'Rekap absen masuk dan pulang teknisi, kolektor, dan karyawan kantor, lengkap dengan foto, lokasi, dan koreksi oleh admin.',
+    steps: [
+      'Pilih rentang tanggal dan jenis karyawan. Kartu di atas menghitung hadir, terlambat, izin/sakit, alpha, dan yang belum absen.',
+      'Buka ikon foto atau pin lokasi pada baris untuk melihat bukti absen. Angka meter adalah jarak dari titik lokasi kerja.',
+      'Bagian "Terjadwal tetapi belum absen" menampilkan orang yang punya jadwal tanpa catatan. Klik Catat untuk mengisi izin, sakit, atau alpha.',
+      'Klik ikon pensil untuk mengoreksi status atau jam. Catatan wajib diisi, dan nilai sebelumnya tersimpan di log aktivitas.',
+    ],
+    notes: [
+      'Absen dilakukan karyawan dari aplikasi teknisi atau kolektor (foto selfie dan lokasi GPS). Admin bisa menambah atau mengoreksi lewat halaman ini.',
+      'Aplikasi Android perlu izin kamera dan lokasi. Bila absen gagal, cek izin itu di pengaturan aplikasi di HP.',
+      'Penanda (lokasi palsu, di luar radius, GPS kurang akurat) hanya untuk ditinjau. Tidak ada potongan otomatis.',
+      'Shift yang melewati tengah malam dicatat pada tanggal mulai giliran.',
+    ],
+    related: [{ label: 'Shift & Jadwal', href: '/admin/kepegawaian/shift' }, { label: 'Karyawan', href: '/admin/kepegawaian/karyawan' }],
+  },
+  {
+    path: '/admin/kepegawaian/pelacakan',
+    title: 'Pelacakan',
+    section: S.management,
+    summary: 'Peta posisi teknisi dan kolektor yang sedang bertugas, dengan rute per shift.',
+    steps: [
+      'Peta menampilkan posisi terakhir tiap orang yang sedang absen masuk. Hijau online, kuning istirahat, abu-abu tidak ada sinyal. Halaman menyegarkan diri tiap 30 detik.',
+      'Klik nama di daftar atau penanda di peta untuk menampilkan rute shift ini. Titik ungu adalah titik bertanda untuk ditinjau.',
+      'Untuk rute hari lain, pilih karyawan di "Rute riwayat" lalu pilih tanggalnya.',
+      'Titik biru "Lokasi saya" adalah posisi perangkat Anda sendiri. Izinkan akses lokasi di peramban agar muncul. Posisi ini hanya tampil di layar Anda, tidak disimpan atau dikirim ke server.',
+    ],
+    notes: [
+      'Pelacakan hanya berjalan saat karyawan absen masuk, sudah menyetujui pelacakan di aplikasinya, dan tidak sedang istirahat. Profil karyawan harus diberi tanda Pelacakan aktif di halaman Karyawan.',
+      'Titik lokasi mentah dihapus otomatis setelah 90 hari.',
+      '"Tidak ada sinyal" bisa berarti HP mati, tanpa internet, atau GPS dimatikan. Itu bukan bukti pelanggaran; hubungi orangnya dulu.',
+      'Titik bertanda (lokasi palsu, loncatan) hanya untuk ditinjau. Tidak ada sanksi otomatis.',
+      'Titik lokasi dikirim oleh aplikasi teknisi dan kolektor selama shift. HP yang menghemat baterai secara ketat bisa menghentikan pengiriman; matikan penghemat baterai untuk aplikasi itu.',
+      'Karyawan bisa mencabut persetujuan kapan saja dari aplikasinya, dan pengiriman langsung berhenti.',
+    ],
+    related: [{ label: 'Absensi', href: '/admin/kepegawaian/absensi' }, { label: 'Karyawan', href: '/admin/kepegawaian/karyawan' }],
+  },
+  {
+    path: '/admin/kepegawaian/gaji',
+    title: 'Gaji',
+    section: S.management,
+    summary: 'Hitung gaji bulanan dari komponen tetap dan absensi, tinjau tiap slip, setujui, lalu tandai dibayar.',
+    steps: [
+      'Tab Komponen gaji: klik Atur pada tiap karyawan dan isi gaji pokok, tunjangan, uang makan dan transport per hari hadir, serta potongan bila dipakai.',
+      'Tab Periode gaji: pilih bulan lalu Buat periode, buka periodenya, dan klik Hitung gaji. Slip dibuat dari absensi bulan itu.',
+      'Klik baris karyawan untuk melihat rincian. Tambah baris manual untuk bonus, lembur, BPJS, pajak, atau koreksi.',
+      'Setelah semua benar, klik Setujui. Periode terkunci. Setelah uang dibayarkan di luar aplikasi, klik Tandai dibayar.',
+    ],
+    notes: [
+      'Semua uang bilangan bulat rupiah. Potongan alpha dan terlambat bernilai 0 secara bawaan, artinya tidak ada potongan sampai Anda mengisinya.',
+      'Hari terjadwal yang belum ada catatan absennya hanya diberi tanda di slip dan tidak dipotong. Lengkapi dulu di halaman Absensi lalu hitung ulang.',
+      'Hitung ulang hanya untuk periode Draf. Baris manual tetap ada, baris otomatis dibuat ulang dari data terbaru.',
+      'Aplikasi ini hanya mencatat status. Tidak ada transfer uang yang dijalankan dari sini.',
+      'Perubahan komponen gaji hanya memengaruhi slip yang dihitung sesudahnya; slip yang sudah disetujui tidak berubah.',
+    ],
+    related: [{ label: 'Absensi', href: '/admin/kepegawaian/absensi' }, { label: 'Karyawan', href: '/admin/kepegawaian/karyawan' }],
+  },
+  {
+    path: '/admin/kepegawaian/kasbon',
+    title: 'Kasbon',
+    section: S.management,
+    summary: 'Catat pengajuan kasbon karyawan, setujui, tandai sudah diserahkan, dan cicil lewat potongan gaji.',
+    steps: [
+      'Klik Ajukan kasbon, pilih karyawan, jumlah, dan lama cicilan (1 sampai 12 bulan). Pengajuan dari aplikasi karyawan juga muncul di sini.',
+      'Setujui atau Tolak (alasan wajib). Setelah uang diserahkan di luar aplikasi, klik Sudah diserahkan.',
+      'Cicilan dipotong otomatis di slip gaji berikutnya dan dicatat sebagai pembayaran saat periode gaji disetujui.',
+      'Bila karyawan membayar tunai, klik Catat bayar. Kasbon menjadi Lunas saat sisanya 0.',
+    ],
+    notes: [
+      'Satu karyawan hanya boleh punya satu kasbon berjalan.',
+      'Potongan kasbon tidak pernah membuat gaji bersih di bawah nol. Sisanya dicicil di bulan berikutnya.',
+      'Aplikasi hanya mencatat. Tidak ada uang yang bergerak dari sini.',
+      'Bila kasbon berubah setelah gaji dihitung (misalnya dibayar tunai), persetujuan periode ditolak sampai Anda klik Hitung ulang.',
+    ],
+    related: [{ label: 'Gaji', href: '/admin/kepegawaian/gaji' }],
+  },
+  {
+    path: '/admin/kepegawaian/laporan',
+    title: 'Laporan Absensi',
+    section: S.management,
+    summary: 'Rekap absensi per karyawan dalam satu bulan: hadir, terlambat, izin, sakit, alpa, dan jam kerja. Bisa diunduh sebagai CSV.',
+    steps: [
+      'Pilih bulan dan, bila perlu, jenis karyawan.',
+      'Baca tabel rekap. Kolom Belum tercatat adalah hari terjadwal sampai hari ini yang belum punya data absen.',
+      'Klik Unduh CSV untuk dibuka di Excel atau Google Sheets.',
+    ],
+    notes: [
+      'Belum tercatat tidak dihitung sebagai alpa. Periksa di halaman Absensi lalu catat statusnya.',
+      'Kolom Ditandai berisi jumlah absen dengan penanda (lokasi palsu, di luar radius, dll) untuk ditinjau. Penanda tidak memotong gaji.',
+      'Halaman ini hanya membaca data, tidak mengubah apa pun.',
+    ],
+    related: [{ label: 'Absensi', href: '/admin/kepegawaian/absensi' }, { label: 'Gaji', href: '/admin/kepegawaian/gaji' }],
+  },
+  {
+    path: '/admin/collectors',
+    title: 'Kelola Kolektor',
+    section: S.management,
+    summary: 'Akun penagih lapangan. Kolektor hanya melihat pelanggan di area dan router/NAS yang ditugaskan.',
+    steps: [
+      'Klik Tambah Kolektor, isi username dan password (minimal 6 karakter).',
+      'Pilih area, centang router/NAS, atau keduanya. Area dan router sekaligus: hanya pelanggan di area itu pada router tersebut, sehingga satu area bisa dibagi ke beberapa kolektor per router.',
+      'Bagikan alamat login kolektor beserta username dan passwordnya.',
+      'Pakai Edit untuk mengganti data, area, atau password, dan Hapus untuk menghapus akun.',
+      'Pantau hasil tagihan di Setoran Kolektor.',
+      'Kolektor yang memasang aplikasi Android mendapat notifikasi push (lihat Aplikasi Android). Di portal web, notifikasi muncul di lonceng dan bisa diaktifkan lewat Aktifkan notifikasi.',
+    ],
+    notes: [
+      'Kolektor yang sudah pernah menagih tidak bisa dihapus, agar riwayat setorannya tetap tercatat. Nonaktifkan saja.',
+      'Kolektor yang dinonaktifkan langsung tidak bisa membuka portal.',
+    ],
+    related: [{ label: 'Setoran Kolektor', href: '/admin/collector-settlements' }],
+  },
+  {
+    path: '/admin/settings/company',
+    title: 'Profil Perusahaan',
+    section: S.management,
+    summary: 'Identitas dan pengaturan dasar: nama, logo, kontak, Base URL, zona waktu, dan kapan tagihan bulanan dibuat.',
+    steps: [
+      'Unggah logo (maks 2 MB) dan isi nama, email, telepon, alamat.',
+      'Base URL adalah alamat panel yang dipakai pelanggan, misalnya https://billing.domainanda.id. Dipakai di link bayar.',
+      'Pilih zona waktu. Layanan direstart otomatis agar berlaku; halaman menunggu sampai panel kembali lalu memuat ulang sendiri, jadi tidak perlu dibuka ulang.',
+      'Atur berapa hari sebelum jatuh tempo tagihan dibuat.',
+      'URL Speedtest (opsional): isi alamat server speedtest Anda sendiri, misalnya OpenSpeedTest yang dipasang di jaringan Anda. Halaman Speed Test pelanggan membuka alamat ini agar hasilnya mengukur kecepatan ke server terdekat. Kosongkan untuk memakai openspeedtest.com.',
+    ],
+  },
+  {
+    path: '/admin/settings/footer',
+    title: 'Footer Login',
+    section: S.management,
+    summary: 'Teks di bawah halaman login tiap portal: admin, pelanggan, teknisi, dan agen.',
+    steps: ['Isi teks per portal, lalu simpan.'],
+  },
+  {
+    path: '/admin/settings/promo-banner',
+    title: 'Promo Banner',
+    section: S.management,
+    summary: 'Banner gambar yang bergantian tampil di dashboard pelanggan (web dan aplikasi).',
+    steps: ['Klik Tambah Banner, unggah gambar, isi judul dan link tujuan bila ada.', 'Atur urutan dan matikan banner yang sudah lewat.'],
+  },
+  {
+    path: '/admin/settings/database',
+    title: 'Database',
+    section: S.management,
+    summary: 'Kesehatan database, backup, dan restore.',
+    steps: [
+      'Klik buat backup untuk menyimpan salinan database saat ini.',
+      'Unduh backup ke komputer atau aktifkan Telegram Backup agar tersimpan di luar server.',
+      'Restore menimpa seluruh data dengan isi backup.',
+    ],
+    notes: ['Restore tidak bisa dibatalkan. Buat backup terbaru sebelum restore.'],
+    related: [{ label: 'Telegram Backup', href: '/admin/settings/telegram' }],
+  },
+  {
+    path: '/admin/settings/security',
+    title: 'Keamanan (2FA)',
+    section: S.management,
+    summary: 'Verifikasi dua langkah untuk akun Anda dengan aplikasi authenticator.',
+    steps: ['Pindai QR code dengan Google Authenticator atau aplikasi sejenis.', 'Masukkan kode 6 digit untuk mengaktifkan.', 'Login berikutnya meminta kode dari aplikasi itu.'],
+  },
+  {
+    path: '/admin/settings/cron',
+    title: 'Cron Jobs',
+    section: S.management,
+    summary: 'Jadwal otomatis: buat tagihan, pengingat, isolir, sinkron sesi, polling OLT, backup Telegram, dan pembersihan log.',
+    steps: [
+      'Pastikan job yang dipakai dalam keadaan aktif.',
+      'Edit Schedule untuk mengubah jam; pakai preset atau ekspresi cron.',
+      'Jalankan job secara manual untuk menguji, lalu cek riwayatnya.',
+    ],
+    notes: [
+      'Bila semua job berhenti, cek proses dtnetwork_radius-cron di server.',
+      'Auto Stop bawaannya nonaktif. Rekonsiliasi Keuangan mengisi baris Riwayat Transaksi yang hilang untuk pembayaran kolektor lama.',
+    ],
+  },
+  {
+    path: '/admin/system',
+    title: 'Sistem & Pembaruan',
+    section: S.management,
+    summary: 'Versi aplikasi, commit, dan pembaruan dari GitHub.',
+    steps: [
+      'Bila ada pembaruan, Super Admin melihat pop-up Update tersedia dengan daftar perubahan. Klik Update sekarang untuk memperbarui langsung dari pop-up, tanpa SSH.',
+      'Pop-up bisa ditutup: Nanti menyembunyikannya sampai sesi browser berikutnya, Abaikan versi ini menyembunyikannya sampai ada versi yang lebih baru lagi.',
+      'Bila ada pembaruan, buka Lihat Changelog lalu Update Sekarang.',
+      'Tunggu sampai PM2 restart selesai. Bila gagal, log terakhir tampil di halaman ini.',
+      'Pembaruan juga bisa dijalankan lewat SSH dengan perintah yang tertera.',
+    ],
+    notes: [
+      'Update butuh sisa disk minimal 3 GB.',
+      'Pop-up hanya muncul untuk Super Admin dan memeriksa GitHub paling sering sekali tiap 30 menit. Di halaman ini sendiri pop-up tidak ditampilkan, karena halamannya sudah memuat tombol update.',
+      'Setelah update, sistem membersihkan cache build dan cadangan lama, dan tidak menyimpan salinan source, supaya disk tidak cepat penuh.',
+      'Proses update berjalan lima langkah: Git pull, Prisma db push, build backend, build frontend, lalu restart PM2. Jangan menutup panel sampai selesai. Cadangkan database sebelum update besar.',
+    ],
+  },
+  {
+    path: '/admin/settings/cloudflare-tunnel',
+    title: 'Cloudflare Tunnel',
+    section: S.management,
+    summary: 'Membuka panel ke internet lewat Cloudflare tanpa IP publik dan tanpa membuka port di router.',
+    steps: ['Install cloudflared dari halaman ini.', 'Isi domain dan token tunnel dari dashboard Cloudflare.', 'Simpan; Base URL ikut diperbarui.'],
+  },
+  {
+    path: '/admin/download-apk',
+    title: 'Aplikasi Android',
+    section: S.management,
+    summary: 'Rilis APK aplikasi native (admin, pelanggan, kolektor, dan agen), sumber pembaruan di aplikasi, Firebase untuk notifikasi, dan build APK WebView per portal.',
+    steps: [
+      'Pilih Sumber pembaruan di aplikasi. GitHub: aplikasi yang terpasang langsung ditawari build terbaru dari rilis apk-latest, sesuai arsitektur HP, tanpa unggah. Unggahan sendiri: aplikasi menawarkan APK yang Anda unggah di sini.',
+      'Untuk Unggahan sendiri, unggah APK release aplikasi. Nomor build harus lebih tinggi dan kunci tanda tangannya sama.',
+      'Isi catatan rilis, centang Wajib update bila versi lama tidak boleh dipakai lagi.',
+      'Notifikasi: unggah satu google-services.json dan kunci service account Firebase. Satu file cukup untuk aplikasi admin, pelanggan, kolektor, dan agen; tanpa Firebase aplikasi mengecek notifikasi berkala.',
+    ],
+    notes: [
+      'Pakai Unggahan sendiri bila APK Anda memakai logo, alamat server, atau kunci tanda tangan sendiri. Android menolak update bila kunci tanda tangannya berbeda dari yang terpasang.',
+      'Aplikasi mengecek pembaruan saat dibuka. Pembaruan dikonfirmasi dulu oleh pengguna di layar Android.',
+      'Semua aplikasi memakai nada notifikasi sendiri yang pendek (sekitar 0,7 detik), tidak mengikuti nada bawaan HP. Setelah memperbarui aplikasi, nada baru berlaku di channel notifikasi baru. Bila pengguna pernah mengubah suara notifikasi aplikasi di pengaturan Android, pilihan itu tidak terbawa ke channel baru dan bisa diatur ulang di sana.',
+      'Sumber GitHub hanya bisa diubah Super Admin. Bila GitHub tidak terjangkau dari server, APK unggahan yang ditawarkan.',
+    ],
+  },
+
+  // Notifikasi
+  {
+    path: '/admin/notifications/push',
+    title: 'Push Notifikasi',
+    section: S.notify,
+    summary: 'Mengirim pemberitahuan ke aplikasi pelanggan, teknisi, atau agen: pengumuman, gangguan, promo, dan lainnya.',
+    steps: ['Pilih target dan jenis pesan atau template.', 'Tulis judul dan isi, lalu kirim.'],
+  },
+  {
+    path: '/admin/notifications',
+    title: 'Notifikasi',
+    section: S.notify,
+    summary: 'Pemberitahuan sistem untuk admin: pembayaran masuk, pendaftaran baru, alert jaringan. Aplikasi admin juga menerimanya sebagai push.',
+    steps: ['Klik notifikasi untuk membuka halamannya.', 'Tandai dibaca atau hapus yang sudah tidak perlu.'],
+  },
+  {
+    path: '/admin/settings/whatsapp',
+    title: 'WhatsApp',
+    section: S.notify,
+    summary: 'Provider pengirim WhatsApp, isi template pesan otomatis, jadwal pengingat tagihan, kirim pesan, dan riwayat.',
+    steps: [
+      'Penyedia: tambah provider (Baileys, WAHA, GOWA, MPWA, Fonnte, Wablas, atau Kirimi.id). Untuk Baileys, pindai QR dari WhatsApp > Perangkat tertaut.',
+      'Template: periksa isi pesan; variabel seperti nama dan nominal terisi otomatis.',
+      'Pengaturan Reminder: aktifkan, pilih jam kirim dan hari (H-7, H-3, H, H+1, dan seterusnya dari jatuh tempo).',
+      'Kirim Pesan untuk uji kirim atau broadcast, lalu cek Riwayat.',
+    ],
+    notes: [
+      'Jadwal reminder yang sama dipakai untuk email dan notifikasi aplikasi pelanggan.',
+      'Saat tagihan baru terbit (otomatis, manual, generate, atau perpanjangan oleh admin), aplikasi pelanggan juga menerima notifikasi push bila Firebase sudah diatur.',
+    ],
+  },
+  {
+    path: '/admin/settings/email',
+    title: 'Email',
+    section: S.notify,
+    summary: 'Server SMTP untuk email ke pelanggan, dan isi template email (pendaftaran, invoice, pembayaran, voucher, gangguan).',
+    steps: ['Isi host, port, user, dan password SMTP, lalu kirim email uji.', 'Aktifkan jenis email yang ingin dikirim dan periksa template-nya.'],
+  },
+  {
+    path: '/admin/settings/telegram',
+    title: 'Telegram Backup',
+    section: S.notify,
+    summary: 'Backup database otomatis ke grup Telegram sesuai jadwal, ditambah laporan kesehatan database.',
+    steps: [
+      'Buat bot di @BotFather, buat grup dengan Topics, dan jadikan bot admin grup.',
+      'Isi Bot Token, Chat ID grup, dan Topic ID untuk Backup (dan Health bila ingin laporan kesehatan).',
+      'Pilih jadwal dan jam, lalu jumlah backup yang disimpan.',
+      'Klik Test Connection, lalu Test Auto Backup untuk mengirim satu backup nyata. Aktifkan dan simpan.',
+    ],
+    notes: [
+      'Backup pertama dikirim pada jadwal berikutnya setelah pengaturan disimpan, bukan langsung. Telegram membatasi file 50 MB; backup yang lebih besar dikompres otomatis.',
+      'Kartu Status Backup Otomatis menunjukkan apakah backup bisa berjalan, jadwal berikutnya, dan hasil beberapa backup terakhir beserta pesan galatnya.',
+      'Backup yang gagal dicoba lagi sampai 3 kali per jadwal, berjarak minimal 10 menit.',
+      'Bila galatnya soal koneksi atau timeout, api.telegram.org kemungkinan tidak terjangkau dari jaringan server (diblokir atau DNS bermasalah).',
+    ],
+  },
+  {
+    path: '/admin/settings/telegram-bot',
+    title: 'Bot Telegram',
+    section: S.notify,
+    summary: 'Bot dua arah untuk tim: cek redaman ONU (/redaman) dan detail pelanggan (/cekpelanggan) langsung dari Telegram.',
+    steps: ['Isi Bot Token dan aktifkan bot.', 'Isi chat ID yang diizinkan agar bot tidak bisa dipakai orang lain.', 'Set webhook, lalu kirim /start ke bot untuk menguji.'],
+  },
+  {
+    path: '/admin/settings/isolation/templates',
+    title: 'Template Isolasi',
+    section: S.notify,
+    summary: 'Isi pesan WhatsApp, email, dan halaman yang dilihat pelanggan saat diisolir.',
+    steps: ['Pilih template, ubah di editor, dan sisipkan variabel (nama, tunggakan, link bayar).', 'Cek tampilan di desktop, tablet, dan mobile sebelum menyimpan.'],
+  },
+];
+
+/** The guide for a path: exact match or the longest guide path it sits under. */
+export function guideFor(pathname: string): PageGuide | undefined {
+  const path = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+  let best: PageGuide | undefined;
+  for (const g of GUIDES) {
+    const hit = path === g.path || (g.path !== '/admin' && path.startsWith(g.path + '/'));
+    if (hit && (!best || g.path.length > best.path.length)) best = g;
+  }
+  return best;
+}
+
+
+export interface GlossaryTerm {
+  term: string;
+  meaning: string;
+}
+
+/** Istilah yang sering muncul di panel, dalam bahasa sehari-hari. */
+export const GLOSSARY: GlossaryTerm[] = [
+  { term: 'RADIUS / FreeRADIUS', meaning: 'Server yang memeriksa username dan password pelanggan saat mereka menyambung ke internet. Bila berhenti, pelanggan tidak bisa login.' },
+  { term: 'NAS / Router', meaning: 'Router MikroTik yang menerima koneksi pelanggan dan bertanya ke RADIUS apakah pelanggan boleh masuk. Setiap router harus didaftarkan di Router / NAS.' },
+  { term: 'PPPoE', meaning: 'Cara pelanggan internet rumah login: satu username dan password per pelanggan, dipasang di ONT atau router mereka.' },
+  { term: 'Hotspot / Voucher', meaning: 'Internet berbasis kode yang dijual per paket waktu atau kuota, dipakai di WiFi publik. Pelanggan login dengan kode voucher.' },
+  { term: 'Prabayar / Pascabayar', meaning: 'Prabayar: masa aktif bertambah sejak pelanggan membayar. Pascabayar: tagihan jatuh tempo di tanggal tetap tiap bulan.' },
+  { term: 'Isolir', meaning: 'Pelanggan yang menunggak tetap tersambung tetapi diarahkan ke halaman pembayaran, bukan diputus. Setelah membayar, aksesnya kembali otomatis.' },
+  { term: 'Prorata', meaning: 'Tagihan pertama yang dihitung sesuai sisa hari sampai tanggal tagihan, supaya pelanggan baru tidak membayar sebulan penuh.' },
+  { term: 'Tagihan awal', meaning: 'Tagihan pertama pelanggan baru. Pascabayar: hanya biaya pemasangan (tanpa biaya, tidak ada). Hanya terlihat di admin dan tidak dikirim ke pelanggan.' },
+  { term: 'Base URL', meaning: 'Alamat panel yang dibuka pelanggan, misalnya https://billing.domainanda.id. Dipakai di link pembayaran yang dikirim lewat WhatsApp.' },
+  { term: 'OLT / ONU / ONT', meaning: 'OLT adalah perangkat pusat jaringan fiber. ONU atau ONT adalah modem fiber di rumah pelanggan. Panel memantau sinyal dan statusnya.' },
+  { term: 'SN / MAC', meaning: 'Nomor identitas ONU. Beberapa merek (misalnya Hioso) memakai MAC sebagai identitas, jadi SN dan MAC bernilai sama.' },
+  { term: 'Rx / Tx power', meaning: 'Kekuatan sinyal optik yang diterima dan dikirim ONU, dalam dBm. Makin mendekati 0 makin kuat; nilai yang sangat negatif berarti sinyal lemah.' },
+  { term: 'ODC / ODP', meaning: 'Kotak distribusi kabel fiber di lapangan. ODC adalah titik pembagi besar, ODP titik pembagi terdekat ke pelanggan.' },
+  { term: 'GenieACS / TR-069', meaning: 'Sistem untuk mengatur ONT dari jauh, misalnya mengganti nama dan password WiFi pelanggan tanpa datang ke rumahnya.' },
+  { term: 'Grup Telegram DT NETWORK', meaning: 'Tautan di bagian bawah sidebar admin menuju grup Telegram komunitas DT NETWORK, tempat bertanya dan berbagi pengalaman dengan pengguna lain.' },
+  { term: 'Cron Job', meaning: 'Tugas otomatis terjadwal, misalnya membuat tagihan, mengirim pengingat, mengisolir, dan backup.' },
+  { term: 'Payment Gateway', meaning: 'Layanan pembayaran online (misalnya QRIS atau virtual account). Pembayaran lewat gateway melunasi tagihan otomatis.' },
+];
+
+export interface AppGuide {
+  name: string;
+  forWho: string;
+  detail: string;
+}
+
+/** Aplikasi Android yang ikut dalam proyek. Dibuat per instalasi. */
+export const APPS: AppGuide[] = [
+  { name: 'Aplikasi Pelanggan', forWho: 'Pelanggan', detail: 'Cek tagihan dan bayar, kontrol WiFi, tiket dengan foto, dan notifikasi.' },
+  { name: 'Aplikasi Admin', forWho: 'Staf kantor', detail: 'Pantau pelanggan dan tagihan dari HP, termasuk cetak voucher lewat printer thermal Bluetooth.' },
+  { name: 'Aplikasi Kolektor', forWho: 'Penagih lapangan', detail: 'Catat pembayaran pelanggan dan cetak kuitansi lewat printer thermal Bluetooth.' },
+  { name: 'Aplikasi Agen', forWho: 'Agen voucher', detail: 'Isi saldo, buat dan cetak voucher, kirim voucher lewat WhatsApp, dan lihat tiket.' },
+];
+
+export const APPS_NOTE =
+  'Aplikasi native dibuat untuk instalasi Anda sendiri, bukan diunduh dari toko aplikasi. Langkah build, sumber pembaruan di aplikasi, dan Firebase untuk notifikasi ada di halaman Aplikasi Android.';
+
+export interface Troubleshoot {
+  problem: string;
+  check: string[];
+  link?: GuideLink;
+}
+
+/** Masalah yang paling sering ditanyakan, dengan urutan memeriksanya. */
+export const TROUBLESHOOTING: Troubleshoot[] = [
+  {
+    problem: 'Pelanggan tidak bisa login PPPoE atau hotspot',
+    check: [
+      'Buka Status FreeRADIUS: harus Berjalan.',
+      'Uji username itu di RadTest. Bila RadTest berhasil tetapi router menolak, buka Log Langsung.',
+      'Pesan "unknown client" berarti IP router belum cocok dengan yang terdaftar di Router / NAS.',
+      'Pastikan RADIUS Script sudah ditempel di terminal MikroTik.',
+    ],
+    link: { label: 'Status FreeRADIUS', href: '/admin/freeradius/status' },
+  },
+  {
+    problem: 'Link pembayaran di WhatsApp tidak bisa dibuka pelanggan',
+    check: ['Periksa Base URL di Profil Perusahaan. Alamat yang salah atau masih IP lama membuat link tidak terbuka.'],
+    link: { label: 'Profil Perusahaan', href: '/admin/settings/company' },
+  },
+  {
+    problem: 'Tagihan atau pengingat tidak terkirim',
+    check: [
+      'Buka Cron Jobs dan pastikan job terkait aktif dan riwayatnya tidak berisi error.',
+      'Tagihan pascabayar otomatis dibuat tanggal 1; prabayar dibuat sesuai rentang hari di Profil Perusahaan.',
+      'Untuk pesan WhatsApp, pastikan provider tersambung dan reminder diaktifkan di Pengaturan Reminder.',
+    ],
+    link: { label: 'Cron Jobs', href: '/admin/settings/cron' },
+  },
+  {
+    problem: 'Semua jadwal otomatis berhenti',
+    check: ['Periksa proses dtnetwork_radius-cron di server (PM2). Bila tidak berjalan, jalankan ulang lalu cek Cron Jobs.'],
+    link: { label: 'Cron Jobs', href: '/admin/settings/cron' },
+  },
+  {
+    problem: 'Pelanggan yang menunggak tidak diarahkan ke halaman bayar',
+    check: [
+      'Pastikan auto isolir aktif di Pengaturan Isolasi.',
+      'Pastikan script di Setup MikroTik Isolir sudah ditempel ke router.',
+    ],
+    link: { label: 'Pengaturan Isolasi', href: '/admin/settings/isolation' },
+  },
+  {
+    problem: 'Detail ONU sedikit isinya di OLT Hioso',
+    check: [
+      'Rincian langsung dari OLT (layanan, VLAN, profil, CLI) baru tersedia untuk ZTE. Untuk Hioso yang tampil adalah data polling terakhir, dan jendela rincian menjelaskannya.',
+    ],
+    link: { label: 'Monitoring OLT', href: '/admin/olt/monitoring' },
+  },
+];
