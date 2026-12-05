@@ -20,8 +20,10 @@ export NC='\033[0m' # No Color
 export NODE_VERSION="${NODE_VERSION:-22}"
 export APP_DIR="${APP_DIR:-/var/www/dtnetwork_radius}"
 # APP_USER and APP_GROUP will be set in initialize_user_selection()
-export APP_USER="${APP_USER:-}"
-export APP_GROUP="${APP_GROUP:-}"
+export APP_USER="${APP_USER:-root}"
+export APP_GROUP="${APP_GROUP:-root}"
+# Aman untuk `set -u`: dipakai install-app.sh::create_app_user()
+export CREATE_NEW_USER="${CREATE_NEW_USER:-false}"
 export DB_NAME="${DB_NAME:-dtnetwork_radius}"
 export DB_USER="${DB_USER:-dtnetwork_user}"
 export DB_PASSWORD="${DB_PASSWORD:-dtnetworkradius123}"

@@ -214,15 +214,15 @@ install_dependencies() {
     # resolve). Ensure pnpm is available BEFORE attempting install, otherwise
     # falling back to npm silently produces an empty/broken node_modules.
     if [ -f "pnpm-workspace.yaml" ] && ! command -v pnpm &>/dev/null; then
-        print_info "pnpm not found — installing via corepack (bundled with Node.js)..."
-        if command -v corepack &>/dev/null; then
+        # Node.js 22 sudah tidak membawa corepack, jadi coba npm dulu
+        # (pnpm@11 = versi yang dipakai lockfile v9 di repo ini).
+        print_info "pnpm not found — installing via npm (pnpm@11)..."
+        npm install -g pnpm@11 2>&1 | tee -a /tmp/npm-install.log || true
+
+        if ! command -v pnpm &>/dev/null && command -v corepack &>/dev/null; then
+            print_info "Mencoba corepack sebagai alternatif..."
             corepack enable 2>/dev/null || true
-            corepack prepare pnpm@latest --activate 2>&1 | tee -a /tmp/npm-install.log || true
-        fi
-        # Fallback: install pnpm globally via npm if corepack failed
-        if ! command -v pnpm &>/dev/null; then
-            print_info "Falling back to 'npm install -g pnpm'..."
-            npm install -g pnpm 2>&1 | tee -a /tmp/npm-install.log || true
+            corepack prepare pnpm@11 --activate 2>&1 | tee -a /tmp/npm-install.log || true
         fi
         if command -v pnpm &>/dev/null; then
             print_success "pnpm installed: $(pnpm --version)"

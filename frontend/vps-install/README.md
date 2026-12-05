@@ -255,7 +255,7 @@ pm2 restart dtnetwork_radius-backend
 pm2 restart dtnetwork_radius-cron
 
 # Cek database
-mysql -u dtnetwork -p dtnetwork_radius -e "SHOW TABLES;"
+mysql -u dtnetwork_user -p dtnetwork_radius -e "SHOW TABLES;"
 
 # Fix permission jika ada error akses file
 bash /var/www/dtnetwork_radius/frontend/vps-install/fix-permissions.sh

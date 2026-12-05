@@ -19,7 +19,7 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/dtnetwork_radius}"
-NGINX_CONF="/etc/nginx/sites-available/dtnetwork_radius"
+NGINX_CONF="/etc/nginx/sites-available/dtnetwork"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -116,7 +116,7 @@ else
     python3 - <<'PYEOF'
 import re, sys
 
-CONF_PATH = "/etc/nginx/sites-available/dtnetwork_radius"
+CONF_PATH = "/etc/nginx/sites-available/dtnetwork"
 
 with open(CONF_PATH, "r") as f:
     content = f.read()
