@@ -5,9 +5,6 @@ Modern, full-stack billing & RADIUS management system for ISP/RTRW.NET with Free
 > **Architecture:** pnpm monorepo — **Two Next.js apps** (frontend UI + backend API) + Baileys WhatsApp service
 > **Version:** 5.51.0 - Installer Terpisah untuk Debian 12 dan 13
 
-
-[![Telegram](https://img.shields.io/badge/Telegram-Grup%20DTNETWORK-26A5E4?logo=telegram&logoColor=white)](https://t.me/+WLSqwbXk59UxM2I1)
-
 💬 **Komunitas:** diskusi, update rilis, lapor bug & request fitur di [grup Telegram DT NETWORK](https://t.me/+WLSqwbXk59UxM2I1) (DT NETWORK RADIUS & DT NETWORK NMS).
 
 ---
