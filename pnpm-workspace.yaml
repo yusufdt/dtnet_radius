@@ -18,6 +18,11 @@ allowBuilds:
   'sharp': true
   'ssh2': true
   'unrs-resolver': true
+minimumReleaseAgeExclude:
+  - '@whiskeysockets/baileys-core@0.6.0'
+  - '@whiskeysockets/baileys@7.1.0'
+  - libsignal@7.0.0
+  - protococktail@1.1029496320.1
 # Transitive dependency pins for known vulnerabilities that the direct
 # dependency's own semver range doesn't reach (see `pnpm audit`). Each
 # entry here is the lowest version that fixes the relevant advisory.
