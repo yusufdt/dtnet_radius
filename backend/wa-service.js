@@ -16,7 +16,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   Browsers,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const fs = require('fs');
@@ -61,6 +61,7 @@ let connectionStatus = 'initializing';
 let myNumber = null;
 let isConnecting = false; // Guard against duplicate connections
 let reconnectTimer = null;
+let reconnectAttempt = 0; // Consecutive failed connects — backs off the retry delay
 
 // Silent logger — no noise in PM2 logs except our console.log calls
 const logger = pino({ level: 'silent' });
@@ -90,7 +91,13 @@ async function connectToWhatsApp() {
 
   try {
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-    const { version, isLatest } = await fetchLatestBaileysVersion();
+    // The protocol version must match what WhatsApp Web is currently serving.
+    // fetchLatestBaileysVersion scrapes the version from a path that has moved
+    // upstream and silently falls back to the copy bundled inside Baileys
+    // (2.3000.1043857760), which WhatsApp rejects with a 405 handshake —
+    // no QR is ever generated. fetchLatestWaWebVersion asks WhatsApp Web
+    // directly and falls back to the up-to-date bundled version.
+    const { version, isLatest } = await fetchLatestWaWebVersion();
     console.log(`[WA Service] Baileys v${version.join('.')}, isLatest: ${isLatest}`);
 
     sock = makeWASocket({
@@ -113,6 +120,7 @@ async function connectToWhatsApp() {
         console.log('[WA Service] QR Code generated — awaiting scan...');
         qrCodeImage = await QRCode.toDataURL(qr);
         connectionStatus = 'qr';
+        reconnectAttempt = 0;
       }
 
       if (connection === 'close') {
@@ -130,7 +138,13 @@ async function connectToWhatsApp() {
 
         if (shouldReconnect) {
           connectionStatus = 'reconnecting';
-          reconnectTimer = setTimeout(connectToWhatsApp, 5000);
+          // Back off when the connect keeps failing: each fresh socket asks
+          // WhatsApp for a new version + handshake, so an unbounded 5s retry
+          // loop hammers the API and spams the log.
+          reconnectAttempt += 1;
+          const delay = Math.min(5000 * reconnectAttempt, 60000);
+          console.log(`[WA Service] Retrying in ${delay / 1000}s (attempt ${reconnectAttempt})`);
+          reconnectTimer = setTimeout(connectToWhatsApp, delay);
         } else {
           console.log('[WA Service] Logged out — deleting session...');
           connectionStatus = 'logged_out';
@@ -140,6 +154,7 @@ async function connectToWhatsApp() {
         console.log('[WA Service] ✅ Connected to WhatsApp!');
         connectionStatus = 'connected';
         qrCodeImage = null;
+        reconnectAttempt = 0;
         if (sock?.user?.id) {
           myNumber = sock.user.id.split(':')[0].split('@')[0];
           console.log('[WA Service] Phone:', myNumber);
